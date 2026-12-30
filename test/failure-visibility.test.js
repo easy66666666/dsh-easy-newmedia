@@ -30,7 +30,9 @@ test('包根 inject 声明宿主 attachments，SKILL.md 写明 L0 图注硬门�
   const skill = await fs.readFile(path.join(rootDir, 'SKILL.md'), 'utf8')
   assert.match(skill, /L0 图描述有缺口必须补齐/)
   assert.match(skill, /image_descriptions/)
-  assert.match(skill, /describeAssets\(force: true\)/)
+  assert.match(skill, /easy_describe_assets\(force: true\)/)
+  const tools = registerTools()
+  assert.ok(tools.some((t) => t.name === 'easy_describe_assets'), 'L0 图描述补救必须有 easy_* 工具入口，不能只挂在 RPC')
 })
 
 test('detectImageDescriptions 检出缺描述、占位图名与占位 unit 标题', () => {
@@ -74,7 +76,7 @@ test('easy_source_parse 输出把图描述成功/失败与原因直接交给模�
   assert.match(failed, /图描述：成功 0 张 \/ 失败 16 张/)
   assert.match(failed, /视觉附件准入失败：附件服务不可用/)
   assert.match(failed, /agent 分析超时/)
-  assert.match(failed, /describeAssets\(force:true\)/)
+  assert.match(failed, /easy_describe_assets\(force:true\)/)
 
   const clean = parse.output.render({}, {
     ok: true, path: '/tmp/parse_job.json', root: '/tmp/proj',
