@@ -112,8 +112,6 @@ test('背景音效参考优先，没给按分镜描述编译环境音与配乐',
 test('前端所有修改框：引用下拉/多选、不手填 id、引用可点跳转、服装 turnaround', async () => {
   const dir = path.join(rootDir, 'lib', 'client-src')
   const ui = await fs.readFile(path.join(dir, '03-ui.js'), 'utf8')
-  const meta = await fs.readFile(path.join(dir, '03a-editor-meta.js'), 'utf8')
-  const editor = await fs.readFile(path.join(dir, '03b-object-editor.js'), 'utf8')
   const forms = await fs.readFile(path.join(dir, '03c-forms.js'), 'utf8')
   const assetForms = await fs.readFile(path.join(dir, '29-asset-forms.js'), 'utf8')
   const assets = await fs.readFile(path.join(dir, '30-block-assets.js'), 'utf8')
@@ -121,9 +119,7 @@ test('前端所有修改框：引用下拉/多选、不手填 id、引用可点�
 
   assert.match(ui, /f\.type === 'multiselect' \|\| f\.type === 'checklist'/)
   assert.match(ui, /function OptionChip\(props\)/)
-  assert.match(meta, /INTERNAL_ID_KEYS/)
-  assert.match(editor, /内部标识，只读/)
-  assert.match(editor, /renderMultiField\('entity_refs', entityRefOptions\(\)\)/)
+  assert.match(ui, /f\.type === 'readonly'/)
   assert.match(forms, /function shotEditForm/)
   assert.match(forms, /optionsFrom: nmEntityRefChoices/)
   assert.match(forms, /optionsFrom: function \(o\) \{ return o\.settingImages \}/)
@@ -135,4 +131,35 @@ test('前端所有修改框：引用下拉/多选、不手填 id、引用可点�
   assert.match(client, /穿好整套多角度 turnaround/)
   assert.doesNotMatch(forms, /引用的 unit_id（逗号或换行分隔）/)
   assert.doesNotMatch(assetForms, /setting_group', label: '所属实体分组'/)
+})
+
+test('设定图清单与实图拆开、音色收回资产、旧通用对象编辑器已移除', async () => {
+  const dir = path.join(rootDir, 'lib', 'client-src')
+  const theme = await fs.readFile(path.join(dir, '01-theme.js'), 'utf8')
+  const shell = await fs.readFile(path.join(dir, '04-shell.js'), 'utf8')
+  const assets = await fs.readFile(path.join(dir, '30-block-assets.js'), 'utf8')
+  const editor = await fs.readFile(path.join(dir, '03b-object-editor.js'), 'utf8')
+  const client = await fs.readFile(path.join(rootDir, 'lib', 'client.js'), 'utf8')
+
+  // 左侧 7 步，音色归入资产（磁盘 L3 数据目录保持不变）
+  assert.equal((theme.match(/num: '0\d'/g) || []).length, 7)
+  assert.doesNotMatch(theme, /label: '音色', title: '音色锁定'/)
+  assert.match(theme, /easy_voice_assign: 'L2'/)
+  assert.doesNotMatch(shell, /L3: BlockAssets/)
+  assert.doesNotMatch(shell, /key === 'L3'/)
+
+  // 设定图清单只读并标已有/待补，已生成设定图单独展示缩略图
+  assert.match(assets, /function settingShotImage\(/)
+  assert.match(assets, /设定图清单（计划项 · 待补图不会当成已有图）/)
+  assert.match(assets, /ready \? '已有' : '待补'/)
+  assert.match(assets, /已生成设定图：/)
+  assert.doesNotMatch(assets, /OptionChip\(\{ label: String\(s\), onJump/)
+
+  // 旧通用对象编辑器（对象集合/对象/手填引用/JSON 高阶）已删除
+  assert.doesNotMatch(editor, /对象集合/)
+  assert.doesNotMatch(editor, /'对象'/)
+  assert.doesNotMatch(editor, /JSON 高阶/)
+  assert.doesNotMatch(editor, /renderEditorField|renderMultiField/)
+  assert.match(editor, /rpc\('revertSnapshot'/)
+  assert.doesNotMatch(client, /对象集合/)
 })

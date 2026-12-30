@@ -106,7 +106,8 @@ test('前端缩略图点击放大、可视化表单、无主界面 JSON 直出',
   const client = await fs.readFile(path.join(rootDir, 'lib', 'client.js'), 'utf8')
   assert.match(client, /var open = props\.onClick \|\| props\.onLightbox/)
   assert.match(client, /function FormModal\(props\)/)
-  assert.match(client, /按中文字段名直接修改/)
+  assert.match(client, /字段修改请用各页内的中文表单/)
+  assert.doesNotMatch(client, /对象集合/)
   assert.ok(!/h\('pre', \{ className: 'nm-pre' \}, JSON\.stringify/.test(client), '主界面不应直出 JSON')
   // ui 实体不再把所有 overlay 原图无条件挂到每张卡上
   assert.ok(!/e\.type === 'ui' && usage\.includes\('overlay'\)/.test(client))

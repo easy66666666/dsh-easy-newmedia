@@ -105,7 +105,7 @@ test('全部阶段块与主/右面板可真实渲染且无未定义变量（防�
     selectedShot: 1, setSelectedShot() {}, preset: 'standard768', setPreset() {},
     previewShot: 1, setPreviewShot() {}, previewResult: null, onCompare() {}, onPreview() {}, onToggleUsage() {},
   }
-  for (const key of ['L0', 'L1', 'L2', 'L3', 'L1.5', 'L4', 'L5', 'L6']) {
+  for (const key of ['L0', 'L1', 'L2', 'L1.5', 'L4', 'L5', 'L6']) {
     assert.doesNotThrow(() => mod.stageBlock(key)(common), `阶段 ${key} 渲染抛错`)
   }
   assert.doesNotThrow(() => mod.MainPanel({ ctx: {} }), 'MainPanel 渲染抛错')
@@ -317,7 +317,7 @@ test('只读 RPC 默认不凭空建项目（文件夹在就是有项目，没有
   assert.match(st, /if \(!root \|\| !\(await readProject\(root\)\)\)/)
 })
 
-test('v1.5 人工编辑口子：结构化字段编辑 + 历史回退 + JSON 兜底，editObject 遵守网关签名', async () => {
+test('历史版本回退独立保留，字段编辑统一走各阶段中文表单，editObject 遵守网关签名', async () => {
   const ui = await fs.readFile(path.join(root, 'lib', 'client-src', '03b-object-editor.js'), 'utf8')
   const shell = await fs.readFile(path.join(root, 'lib', 'client-src', '04-shell.js'), 'utf8')
   const svc = await fs.readFile(path.join(root, 'lib', 'core', 'service.js'), 'utf8')
@@ -325,12 +325,14 @@ test('v1.5 人工编辑口子：结构化字段编辑 + 历史回退 + JSON 兜�
   const skill = await fs.readFile(path.join(root, 'SKILL.md'), 'utf8')
   assert.match(ui, /function ObjectEditModal/)
   for (const key of ['L0', 'L1', 'L2', 'L3', "'L1.5'", 'L4', 'L5', 'L6']) {
-    assert.ok(ui.includes(key + ': { base:'), `${key} 缺少编辑元数据`)
+    assert.ok(ui.includes(key + ': { base:'), `${key} 缺少层元数据`)
   }
-  assert.match(ui, /rpc\('editObject'/)
   assert.match(ui, /rpc\('snapshots'/)
   assert.match(ui, /rpc\('revertSnapshot'/)
-  assert.match(shell, /'✎ 编辑与版本'/)
+  assert.doesNotMatch(ui, /对象集合/)
+  assert.doesNotMatch(ui, /JSON 高阶/)
+  assert.doesNotMatch(ui, /rpc\('editObject'/)
+  assert.match(shell, /'⟳ 历史版本'/)
   assert.match(shell, /h\(ObjectEditModal/)
   assert.match(svc, /async editObject\(args\)/)
   assert.match(svc, /async snapshots\(args\)/)
