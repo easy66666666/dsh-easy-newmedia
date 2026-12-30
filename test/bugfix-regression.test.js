@@ -239,8 +239,9 @@ test('L0 只读附件 EACCES 给出可操作提示，PDF 环境具备 .venv 自�
   }
   const pdf = await fs.readFile(path.join(rootDir, 'lib', 'core', 'pdf.js'), 'utf8')
   assert.match(pdf, /function ensureVenv/)
-  assert.match(pdf, /uv', \['venv', '--python', '3\.12'/)
-  assert.match(pdf, /uv', \['pip', 'install', '--python', VENV_PYTHON, 'pymupdf'/)
+  assert.match(pdf, /export function resolveUv/)
+  assert.match(pdf, /uv, \['venv', '--python', '3\.12'/)
+  assert.match(pdf, /uv, \['pip', 'install', '--python', VENV_PYTHON, 'pymupdf'/)
 })
 
 test('status 返回完整 library.assets，恢复设定图与原图页签', async () => {
