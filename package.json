@@ -1,0 +1,32 @@
+{
+  "name": "dsh-easy-newmedia",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "新媒体工作台（合并素材解析/故事脚本/导演规划/资产/音色/分镜/画面/合成 + 总控壳）。对外暴露独立 easy_* 工具，内部两级数据底座直连；3 个独立生成能力通过 adapter 调用。",
+  "main": "./lib/index.js",
+  "exports": {
+    ".": "./lib/index.js",
+    "./client": "./lib/client.js",
+    "./package.json": "./package.json"
+  },
+  "scripts": {
+    "build": "node scripts/build-vendor.mjs && node scripts/build-client.cjs",
+    "build:client": "node scripts/build-client.cjs",
+    "build:vendor": "node scripts/build-vendor.mjs",
+    "test": "node --test test/*.test.js"
+  },
+  "dsh": {
+    "bundle": {
+      "patch": "./cordis.patch.yml"
+    },
+    "client": {
+      "platform": "web"
+    }
+  },
+  "peerDependencies": {
+    "@deepseek-ai/dsh-tools": ">=0.3.0-rc.1 <0.5.0",
+    "@deepseek-ai/dsh-typert-protocol": ">=0.3.0-rc.1 <0.5.0",
+    "@deepseek-ai/dsh-skill": ">=0.3.0-rc.1 <0.5.0"
+  }
+}

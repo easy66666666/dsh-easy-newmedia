@@ -1,0 +1,61 @@
+---
+name: dsh-easy-newmedia
+description: 新媒体工作台总控 SOP。一套材料从解析→故事→资产→音色→导演规划→分镜→画面→成片，按业界对象级版本模型组织固定资产/决策稿/生成物。
+---
+
+# 新媒体工作台（dsh-easy-newmedia）总控流程
+
+## 铁律（最高优先级，违反即事故）
+
+1. **必须逐步调用本工作台的 `easy_*` 工具，禁止绕开插件自己写 prompt 拆镜 / 自己拼台词 / 自己生成画面。** 工具失败时先查会话与运行态代码，不得改走自写链路。
+2. **对象级版本，不是「跑一轮 = 整条流水线全量新版本」**：版本挂在具体对象上，没有 run、没有 `runs/`、没有全量版本树。
+   - **固定资产**：`library/`（L0 材料+units、L1 故事/正式剧本、L2 资产/设定图/设定文、L3 音色）——项目级固定，全片复用；改动留历史快照，标下游待复核。
+   - **决策稿**：`plan/`（L1.5 导演规划、L4 分镜与两份口播稿）——项目级**当前生效版**；每次生成/编辑留历史快照、可回退，不随出片轮次重生成。
+   - **生成物**：`shots/`（L5 逐镜多 Take：抽卡/局部重拍只新增 Take，绝不覆盖）+ `output/`（L6 成片多版本：每次合成新增 `version_XXX`，绝不覆盖），选中一版交付。
+3. **数据内部直读**：下游工具只需 `project_id`（+ 镜号 / 档位 / 重跑范围），上游产物由工具内部直接读数据底座，禁止把全量 `units` / `story_script` / `library` / `plan` 读进上下文再拼进下一个工具参数。
+4. **确定性官方编译不可绕过**：L5 六段/三段由工作台确定性编译，台词唯一来源是 L4 的 `shot_narration`/`<d>`；任何开关都不得跳过编译或让 LLM 改写逐字台词。
+5. **自检门禁、无人工确认按钮**：四道自检有缺口不放行下一层；自检通过即继续，确有需要由 agent 在对话里反问用户，不依赖界面点击；改上游标下游待复核、只重跑受影响范围。
+6. **局部复用优先，绝不整轮全量重跑**：分镜/导演规划是决策稿，复用当前生效版；要调整某几镜就 `easy_edit` 字段级改，或 `easy_visual_generate` 传 `shot_nos` 只给那几镜新增 Take；选错版就 `easy_version` 选回旧 Take/旧快照，不重跑整条链路。
+7. **人工编辑口子**：固定资产、决策稿、生成物每一个对象都能用 `easy_edit` 结构化字段级改（`layer` + `object` + `id` + `patch`），`content` 整层 JSON 仅作高阶兜底；人与界面编辑共用同一入口，写入留历史快照、标下游 `stale`。
+
+## 首次建项目（固定资产，一次确立）
+
+| 步 | 工具 | 自检 |
+|---|---|---|
+| L0 | `easy_source_parse`（items: `[{"index":0,"file":"绝对路径"}]`） | 解析无误；units 全量入库 |
+| L1 | `easy_story_build` | `coverage` 100% |
+| L2 | `easy_assets_extract` → `easy_assets_fill_images` | 设定图/设定文齐备 |
+| L3 | `easy_voice_assign` | 每个角色固定音色 + 音色样本 |
+
+## 决策稿（怎么拍 · 当前生效版，可回退）
+
+| 步 | 工具 | 说明 |
+|---|---|---|
+| L1.5 | `easy_director_plan`（`targetSeconds` 控制目标时长如 352） | 分场/出场/情绪/时长核算，不拆镜；写 `plan/director_plan.json` 并留历史，未改需求不重跑 |
+| L4 | `easy_storyboard_build` | 一拍拆 2–4 镜 + 两份口播稿 + 四道自检；写 `plan/storyboard.json` 并留历史，可传 `beat_ids` 只重拆指定拍；`needs_setting_backfill` 时回 L2 补图后重跑 |
+
+## 生成物（多 Take / 多版本，选一版交付）
+
+| 步 | 工具 | 说明 |
+|---|---|---|
+| L5 试演 | `easy_visual_preview`（`shot_no`） | 只出六段提示词/台词/参数/素材编号，不调模型 |
+| L5 出片 | `easy_visual_generate`（`preset` 默认 `standard768`，`wait:false`） | 多图参考 + 首帧 + 尾帧接力 + 音色样本；每次给指定镜号新增 `take_XXX`，传 `shot_nos` 即局部重拍，其余镜不动 |
+| L6 | `easy_compose` | 逐镜取当前选中 Take + 浮层 + 字幕 + 兜底音轨，新增 `version_XXX` 并核对时长 = 各镜时长之和 |
+
+## 随时查询、编辑与版本管理
+
+- `easy_project_status`：固定资产状态、决策稿当前生效版、逐镜 Take 计数与选中 Take、成片版本列表、历史快照、四道自检红绿灯、关键计数、产物路径与下游待复核 `stale`。
+- `easy_edit`：结构化字段级编辑（`layer` + `object` + `id` + `patch`），`content` 整层 JSON 兜底；留历史、标下游待复核；人与界面编辑共用同一入口。
+- `easy_version`：对象级版本操作——`history` / `revert`（决策稿与固定资产历史快照回退）、`takes` / `select_take`（逐镜 Take 选版）、`versions` / `select_version`（成片版本选版）。
+
+## 路线选择（两条都是正当路线）
+
+- 路线 A `h3_story`（默认）：需要 AI 生成故事画面/人物动作，走 L5 H3 逐镜生成。
+- 路线 B `image_compose`（含 PPT）：用户上传写好的 PPT / 逐页精确图 / 需整页原样呈现，用 `tts_script` + 原图 + 浮层 + 字幕合成。两条共用 L0–L4，只在 L5/L6 分流。
+
+## 常见事故防呆
+
+- 台词乱码/瞎说：检查 L4 `shot_narration` 与 L5 试演 `<d>` 内容，核对 `<Audio 1>` 只是音色样本、不照搬旧台词。
+- 提示词是占位句：先用 `easy_visual_preview` 核对六段正文，禁止手改 prompt 绕过编译。
+- 机位空/运镜全固定：查 L4 `field_gap`，缺值保留空串，不伪造「固定」。
+- 成片时长不足：查 L1.5 时长核算与 L4 `total_duration_sec`，L6 `duration_check` 报缺口时不要交付残缺成片。

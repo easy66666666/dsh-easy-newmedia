@@ -1,0 +1,6 @@
+liquid-glass-ui v1.1.2 (vendored 2026-12-21)
+source: https://github.com/fangzhouxiaohai/liquid-glass-ui
+files: liquid-glass.css, liquid-glass.js (dist/ of the repo)
+note: npm 上的 `liquid-glass-ui` 是同名空壳包（1.0.0，无内容），真实仓库 package.json 为 private、未发布 npm。
+      按仓库 README 推荐方式取 dist 产物，由 scripts/build-liquid-glass.mjs 作用域化后注入 lib/client.js。
+update: 替换本目录两个 dist 文件后运行 `node scripts/build-liquid-glass.mjs`。
