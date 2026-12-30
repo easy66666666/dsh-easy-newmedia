@@ -52,12 +52,14 @@ test('界面实体用 overlay_refs 连接浮层原图，前端可勾选展示', 
   assert.match(block, /forms\.editOverlayRefs\(e\)/)
 })
 
-test('道具身份图提示词有专用约束，缺 facts 时不臆造无关物品', async () => {
+test('道具板提示词有专用约束，facts 空锚点由补图门禁硬拒而非盲画', async () => {
   const src = await fs.readFile(path.join(rootDir, 'lib/core/assets.js'), 'utf8')
-  assert.match(src, /Isolated prop reference sheet/)
+  assert.match(src, /Prop reference board/)
   assert.match(src, /no unrelated objects/)
+  assert.match(src, /visualAnchorsRequired\(facts\)/)
   const anchors = await fs.readFile(path.join(rootDir, 'lib/core/visual-anchors.js'), 'utf8')
-  assert.match(anchors, /No detailed appearance facts provided; follow the entity name literally/)
+  assert.match(anchors, /export function visualAnchorsRequired/)
+  assert.match(anchors, /export function validateObservableFacts/)
 })
 
 test('整页原图描述取正文摘要，嵌入图有用途标签', async () => {
@@ -126,7 +128,7 @@ test('normalizeOutfit / normalizeEntities 丢弃字段不再静默，逐条回�
   }], [], warnings)
   const o = outfits[0].outfits[0]
   assert.equal(o.anchors.length, 5)
-  assert.deepEqual(o.views, ['正面'])
+  assert.deepEqual(o.views, ['正面', '侧面', '背面', '3/4'])
   assert.equal(o.setting_image_path, '')
   assert.equal(o.color_hex, undefined)
   assert.equal(o.makeup, undefined)
@@ -185,7 +187,7 @@ test('fillImages 返回逐张看图验收清单与字段告警，不只看 fille
     assert.match(idx, /renderFillImages/)
     assert.match(idx, /逐张验收清单：/)
     const skill = await fs.readFile(path.join(rootDir, 'SKILL.md'), 'utf8')
-    for (const kw of ['entities.json', 'library.json', 'available_voices', 'review_checklist', 'anchors', '面部近景']) {
+    for (const kw of ['entities.json', 'library.json', 'available_voices', 'review_checklist', 'anchors', '角色设定板', 'easy_assets_review', 'setting_review']) {
       assert.ok(skill.includes(kw), `SKILL.md 缺少硬约束关键词 ${kw}`)
     }
   } finally {

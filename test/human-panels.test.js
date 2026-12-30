@@ -127,7 +127,7 @@ test('前端所有修改框：引用下拉/多选、不手填 id、引用可点�
   assert.match(assetForms, /设置背景音效参考/)
   assert.match(assets, /原始图 ' \+ originals\.length/)
   assert.match(assets, /衍生图 ' \+ derived\.length/)
-  assert.match(assets, /onJump: function \(\) \{ jump\('服装', e\.entity_id\) \}/)
+  assert.match(assets, /onJump: function \(\) \{ jump\('实体', e\.entity_id\) \}/)
   assert.match(client, /穿好整套多角度 turnaround/)
   assert.doesNotMatch(forms, /引用的 unit_id（逗号或换行分隔）/)
   assert.doesNotMatch(assetForms, /setting_group', label: '所属实体分组'/)
@@ -141,8 +141,11 @@ test('设定图清单与实图拆开、音色收回资产、旧通用对象编�
   const editor = await fs.readFile(path.join(dir, '03b-object-editor.js'), 'utf8')
   const client = await fs.readFile(path.join(rootDir, 'lib', 'client.js'), 'utf8')
 
-  // 左侧 7 步，音色归入资产（磁盘 L3 数据目录保持不变）
-  assert.equal((theme.match(/num: '0\d'/g) || []).length, 7)
+  // 素材与资产并轨：左侧 6 步，音色归入资产（底层 L0/L1/L2 目录编号不变）
+  assert.equal((theme.match(/num: '0\d'/g) || []).length, 6)
+  assert.doesNotMatch(theme, /label: '素材'/)
+  assert.match(theme, /easy_source_parse: 'L2'/)
+  assert.match(theme, /easy_assets_review: 'L2'/)
   assert.doesNotMatch(theme, /label: '音色', title: '音色锁定'/)
   assert.match(theme, /easy_voice_assign: 'L2'/)
   assert.doesNotMatch(shell, /L3: BlockAssets/)
@@ -184,18 +187,23 @@ test('实体 6 类（含动物/生物与特效）、声音大类分两子类、�
   assert.deepEqual(entities[0].setting_shots, ['身份设定图'])
   assert.deepEqual(entities[1].setting_shots, ['特效参考图'])
 
-  // 左侧页签：音色与背景音合并为「声音」
-  assert.match(theme, /sub: \['实体', '原始图', '衍生图', '服装', '声音'\]/)
+  // 资产页 5 个页签（实体含服装/声音，上传材料/文本/原始图由 L0 并轨而来）
+  assert.match(theme, /sub: \['实体', '原始图', '衍生图', '上传材料', '文本与图文单元'\]/)
+  assert.match(assets, /ASSET_SOURCE_SUB = \{ '原始图': '原图', '上传材料': '文件', '文本与图文单元': 'units' \}/)
   assert.doesNotMatch(theme, /'音色', '背景音'/)
 
   // 实体页按 6 类筛选 + 分组标题，声音页内部分两块
   assert.match(assets, /typeState = useState\(''\)/)
   assert.match(assets, /groups\.filter\(function \(g\) \{ return \(!typeFilter \|\| typeFilter === g\.value\) && g\.items\.length \}\)/)
   assert.match(assets, /g\.label \+ ' · ' \+ g\.items\.length/)
-  assert.match(assets, /function soundBlock\(\)/)
-  assert.match(assets, /① 人物\/动物音色/)
-  assert.match(assets, /② 背景音\/特效音/)
-  assert.match(assets, /jump\('声音', e\.entity_id\)/)
+  const sections = await fs.readFile(path.join(dir, '30b-asset-sections.js'), 'utf8')
+  assert.match(sections, /function assetSoundBlock\(/)
+  assert.match(sections, /① 人物\/动物音色/)
+  assert.match(sections, /② 背景音\/特效音/)
+  assert.match(sections, /function assetOutfitCard\(/)
+  assert.match(assets, /jump\('实体', e\.entity_id\)/)
+  assert.match(assets, /服装 · ' \+ outfitCount \+ ' 套'/)
+  assert.match(assets, /assetSoundBlock\(sectionCtx\)/)
   assert.doesNotMatch(assets, /sub === '音色'/)
   assert.doesNotMatch(assets, /sub === '背景音'/)
   assert.match(client, /typeState = useState\(''\)/)

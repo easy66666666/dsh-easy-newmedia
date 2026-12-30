@@ -88,7 +88,7 @@ test('设定图按实体类型命名，场景不叫「身份设定图」', async
   const root = await tmpRoot()
   await ensureProject(root)
   await writeLayer(root, 'L2', {
-    entities: [{ entity_id: 'e1', type: 'scene', canonical_name: '医院大厅', setting_image_paths: [], outfits: [] }],
+    entities: [{ entity_id: 'e1', type: 'scene', canonical_name: '医院大厅', appearance_text: { facts: '高挑明亮公共空间，前台柜台，候诊座椅' }, setting_image_paths: [], outfits: [] }],
   }, { base: 'entities.json', history: false })
   const outPath = path.join(libSubDir(root, 'setting'), 'hall.png')
   await fs.writeFile(outPath, 'png')

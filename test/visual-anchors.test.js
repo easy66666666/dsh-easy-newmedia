@@ -33,8 +33,9 @@ test('身份图与换装图提示词均含禁渲染文字与身份锁', async ()
   assert.match(src, /VISUAL_TEXT_GUARD/)
   assert.match(src, /VISUAL_NO_INVENT/)
   assert.match(src, /ONE plain paper sheet or card with a blank unreadable surface/)
-  assert.match(src, /reproduction|exact same face|identityRef \? \[identityRef\]/)
-  assert.match(src, /identityRef \? \[identityRef\] : \[\]/)
+  const norm = await fs.readFile(path.join(rootDir, 'lib/core/assets-normalize.js'), 'utf8')
+  assert.match(norm, /IDENTITY LOCK: the provided identity reference image is authoritative/)
+  assert.match(src, /\[identityRef\]/)
   const prompt = turnaroundPrompt(
     { canonical_name: '患者', appearance_text: { facts: '短发，病号服' } },
     { label: '自带便装', anchors: ['浅蓝上衣', '深色长裤'], invariant: '脸型/五官/发型不变', views: ['正面', '侧面', '背面', '3/4'] },

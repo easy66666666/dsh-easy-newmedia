@@ -1,0 +1,110 @@
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import fs from 'node:fs/promises'
+import path from 'node:path'
+import { fileURLToPath } from 'node:url'
+import { ensureProject, writeLayer, readLayer, writeLibrary, libSubDir } from '../lib/core/store.js'
+import { fillImages, submitTool } from '../lib/core/assets.js'
+import { validateObservableFacts, visualAnchorsRequired } from '../lib/core/visual-anchors.js'
+import { reviewSettingImages, detectSettingReview } from '../lib/core/assets-review.js'
+import { normalizeOutfit, REVIEW_STATUSES } from '../lib/core/assets-normalize.js'
+
+const rootDir = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..')
+const tmp = path.join(rootDir, 'test', '.tmp-gates-merge')
+async function freshRoot(name) {
+  await fs.rm(tmp, { recursive: true, force: true })
+  const root = path.join(tmp, name)
+  await ensureProject(root)
+  return root
+}
+
+test('事实三层提交校验：拒收剧情/流程/数字，接受可观测物理外观', async () => {
+  const bad = '成人患者，由医生通知明日入住成人外科五病房；电话88322236，需提前理发剪指甲'
+  const reasons = validateObservableFacts(bad)
+  assert.ok(reasons.length >= 2)
+  assert.match(reasons.join('；'), /数字/)
+  assert.match(reasons.join('；'), /剧情|流程/)
+  assert.equal(visualAnchorsRequired(bad), '')
+  const good = '淡蓝色护士服，燕尾帽，盘发，白色护士鞋'
+  assert.deepEqual(validateObservableFacts(good), [])
+  assert.match(visualAnchorsRequired(good), /淡蓝色护士服/)
+
+  const tool = submitTool()
+  const rejected = await tool.execute({ entities: [{ canonical_name: '护士', appearance_text: { facts: bad } }] })
+  assert.equal(rejected.ok, false)
+  assert.ok(rejected.rejected >= 1)
+  for (const err of rejected.errors) assert.match(err, /entities\[0\]「护士」/)
+  const accepted = await tool.execute({ entities: [{ canonical_name: '护士', appearance_text: { facts: good, constraints: '脸型不变', proposals: '待确认' } }] })
+  assert.equal(accepted.ok, true)
+})
+
+test('补图输入硬门禁：facts 无可观测外观时直接拒绝，不调生图接口、禁止盲画', async () => {
+  const root = await freshRoot('block')
+  await writeLayer(root, 'L2', {
+    entities: [{ entity_id: 'e1', type: 'scene', canonical_name: '医院大厅',
+      appearance_text: { facts: '在病区门口进行身份核查、流行病学调查；电话88322236' },
+      setting_image_paths: [], outfits: [] }],
+  }, { base: 'entities.json', history: false })
+  let calls = 0
+  const adapter = { generateImage: async () => { calls += 1; throw new Error('不应被调用') } }
+  const res = await fillImages({}, root, adapter, {})
+  assert.equal(res.ok, false)
+  assert.equal(res.filled, 0)
+  assert.equal(calls, 0)
+  assert.equal(res.blocked.length, 1)
+  assert.match(res.blocked[0].reason, /easy_edit/)
+  assert.match(res.review_hint, /禁止盲画/)
+  await fs.rm(tmp, { recursive: true, force: true })
+})
+
+test('服装 views 四角度硬门禁：缺角度补齐并回传 warning', () => {
+  const warnings = []
+  const o = normalizeOutfit({ label: '病号服', views: ['正面', '侧面'], anchors: ['浅蓝上衣', '深色长裤', '白鞋'] }, '患者', 0, new Set(), warnings)
+  assert.deepEqual(o.views, ['正面', '侧面', '背面', '3/4'])
+  assert.ok(warnings.some((w) => w.field === 'views' && /四角度/.test(w.warning)))
+})
+
+test('看图验收闭环：通过/改词/重建写回 review_status 并驱动 setting_review 门禁', async () => {
+  const root = await freshRoot('review')
+  const settingDir = libSubDir(root, 'setting')
+  const img = path.join(settingDir, 'nurse_board.png')
+  await fs.writeFile(img, 'png')
+  await writeLibrary(root, { assets: [{ asset_id: 'a1', path: img, kind: 'generated', usage: ['setting'], title: '护士 角色设定板' }] })
+  await writeLayer(root, 'L2', {
+    entities: [{ entity_id: 'role_nurse', type: 'role', canonical_name: '护士',
+      appearance_text: { facts: '淡蓝色护士服，燕尾帽，盘发' },
+      setting_image_paths: [img], outfits: [], review_status: '待验收' }],
+  }, { base: 'entities.json', history: false })
+  assert.equal(detectSettingReview([{ entity_id: 'role_nurse', type: 'role', canonical_name: '护士', setting_image_paths: [img] }], {}).ok, false)
+
+  const changed = await reviewSettingImages(root, [{ path: img, verdict: '改词', note: '帽子画错' }])
+  assert.equal(changed.entity_status.role_nurse, '待设计')
+  assert.equal((await readLayer(root, 'L2', '', 'entities.json')).entities[0].review_status, '待设计')
+
+  const bad = await reviewSettingImages(root, [{ path: '/tmp/outside.png', verdict: '通过' }]).catch((e) => e)
+  assert.match(String(bad.message), /禁止验收外部图片/)
+
+  const passed = await reviewSettingImages(root, [{ path: img, verdict: '通过', note: '四视图一致' }])
+  assert.equal(passed.entity_status.role_nurse, '已采用')
+  assert.equal(passed.adopted_count, 1)
+  const reviews = await readLayer(root, 'L2', '', 'reviews.json')
+  assert.equal(reviews[img].verdict, '通过')
+  assert.equal(detectSettingReview([{ entity_id: 'role_nurse', type: 'role', canonical_name: '护士', setting_image_paths: [img] }], reviews).ok, true)
+
+  const rebuild = await reviewSettingImages(root, [{ path: img, verdict: '重建' }])
+  assert.equal(rebuild.entity_status.role_nurse, '待生成')
+  assert.deepEqual([...REVIEW_STATUSES], ['待设计', '待生成', '待验收', '已采用'])
+  await fs.rm(tmp, { recursive: true, force: true })
+})
+
+test('资产并轨：左侧 6 步、资产页 5 页签，底层 L0 层编号不变', async () => {
+  const theme = await fs.readFile(path.join(rootDir, 'lib/client-src/01-theme.js'), 'utf8')
+  assert.equal((theme.match(/num: '0\d'/g) || []).length, 6)
+  assert.match(theme, /sub: \['实体', '原始图', '衍生图', '上传材料', '文本与图文单元'\]/)
+  assert.match(theme, /easy_source_parse: 'L2'/)
+  assert.doesNotMatch(theme, /label: '素材'/)
+  const shell = await fs.readFile(path.join(rootDir, 'lib/client-src/04-shell.js'), 'utf8')
+  assert.match(shell, /\['parse', 'L0', 'parse_job\.json'\]/)
+  const review = await fs.readFile(path.join(rootDir, 'lib/core/assets-review.js'), 'utf8')
+  assert.match(review, /detectSettingReview/)
+})
