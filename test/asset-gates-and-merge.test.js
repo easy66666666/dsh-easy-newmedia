@@ -108,3 +108,22 @@ test('资产并轨：左侧 6 步、资产页 5 页签，底层 L0 层编号不�
   const review = await fs.readFile(path.join(rootDir, 'lib/core/assets-review.js'), 'utf8')
   assert.match(review, /detectSettingReview/)
 })
+
+test('资产页一级页签不被二级视图顶掉，页签 key 统一且可返回', async () => {
+  const assets = await fs.readFile(path.join(rootDir, 'lib/client-src/30-block-assets.js'), 'utf8')
+  const source = await fs.readFile(path.join(rootDir, 'lib/client-src/10-block-source.js'), 'utf8')
+  const client = await fs.readFile(path.join(rootDir, 'lib/client.js'), 'utf8')
+  // 只有一个 Segmented，就是资产页 5 个一级页签；解析视图以 embedded 传入，不整页 return
+  assert.equal((assets.match(/Segmented\(\{/g) || []).length, 1)
+  assert.doesNotMatch(assets, /return mapped \? BlockSource/)
+  assert.doesNotMatch(assets, /ASSET_SOURCE_SUB/)
+  assert.match(assets, /BlockSource\(Object\.assign\(\{\}, props, \{ embedded: true \}\)\)/)
+  assert.match(assets, /⬆ 上传材料/)
+  assert.match(assets, /sub === '原始图' \? Btn/)
+  // 解析视图没有自己的 Segmented / setSub，sub 直接沿用一级页签名
+  assert.doesNotMatch(source, /Segmented\(/)
+  assert.doesNotMatch(source, /setSub/)
+  assert.match(source, /sub === '上传材料'/)
+  assert.match(source, /sub === '文本与图文单元'/)
+  assert.doesNotMatch(client, /ASSET_SOURCE_SUB/)
+})

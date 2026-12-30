@@ -189,7 +189,8 @@ test('实体 6 类（含动物/生物与特效）、声音大类分两子类、�
 
   // 资产页 5 个页签（实体含服装/声音，上传材料/文本/原始图由 L0 并轨而来）
   assert.match(theme, /sub: \['实体', '原始图', '衍生图', '上传材料', '文本与图文单元'\]/)
-  assert.match(assets, /ASSET_SOURCE_SUB = \{ '原始图': '原图', '上传材料': '文件', '文本与图文单元': 'units' \}/)
+  assert.doesNotMatch(assets, /ASSET_SOURCE_SUB|BlockAssetsInner/)
+  assert.match(assets, /BlockSource\(Object\.assign\(\{\}, props, \{ embedded: true \}\)\)/)
   assert.doesNotMatch(theme, /'音色', '背景音'/)
 
   // 实体页按 6 类筛选 + 分组标题，声音页内部分两块

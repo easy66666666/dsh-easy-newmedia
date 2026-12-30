@@ -62,6 +62,6 @@ test('重生成按钮有忙碌态和明确结果反馈', async () => {
   assert.match(src, /更新 ' \+ d/)
   assert.match(src, /失败 ' \+ f/)
   assert.match(src, /res\.errors\.slice/)
-  const block = await fs.readFile(path.join(path.dirname(new URL(import.meta.url).pathname), '..', 'lib', 'client-src', '10-block-source.js'), 'utf8')
+  const block = await fs.readFile(path.join(path.dirname(new URL(import.meta.url).pathname), '..', 'lib', 'client-src', '30-block-assets.js'), 'utf8')
   assert.match(block, /props\.describeBusy \? '生成中…'/)
 })
