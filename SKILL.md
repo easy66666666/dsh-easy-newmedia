@@ -1,6 +1,6 @@
 ---
 name: dsh-easy-newmedia
-description: 新媒体工作台总控 SOP。一套材料从解析→故事→资产→音色→导演规划→分镜→画面→成片，按业界对象级版本模型组织固定资产/决策稿/生成物。
+description: 新媒体工作台总控 SOP。一套材料从解析→故事→资产（实体/设定图/声音）→导演规划→分镜→画面→成片，按业界对象级版本模型组织固定资产/决策稿/生成物。
 ---
 
 # 新媒体工作台（dsh-easy-newmedia）总控流程
@@ -8,8 +8,10 @@ description: 新媒体工作台总控 SOP。一套材料从解析→故事→资
 ## 铁律（最高优先级，违反即事故）
 
 1. **必须逐步调用本工作台的 `easy_*` 工具，禁止绕开插件自己写 prompt 拆镜 / 自己拼台词 / 自己生成画面。** 工具失败时先查会话与运行态代码，不得改走自写链路。
+   - **禁止直接写 `entities.json` / `library.json` / 任何层文件，禁止用 shell 或文件写入工具改业务数据**；实体增删、设定图清单、服装字段、音色绑定、Take 与成片版本一律走对应 `easy_*` 工具（`easy_assets_extract` / `easy_assets_fill_images` / `easy_voice_assign` / `easy_edit` / `easy_version` 等）。
+   - **禁止绕过 `easy_*` 手调生图 / TTS / 视频接口**：补设定图只能调 `easy_assets_fill_images`，配音与音色样本只能调 `easy_voice_assign`，逐镜画面只能调 `easy_visual_generate`，合成只能调 `easy_compose`。
 2. **对象级版本，不是「跑一轮 = 整条流水线全量新版本」**：版本挂在具体对象上，没有 run、没有 `runs/`、没有全量版本树。
-   - **固定资产**：`library/`（L0 材料+units、L1 故事/正式剧本、L2 资产/设定图/设定文、L3 音色）——项目级固定，全片复用；改动留历史快照，标下游待复核。
+   - **固定资产**：`library/`（L0 材料+units、L1 故事/正式剧本、L2 资产/设定图/设定文 + 声音「人物/动物音色」与「背景音/特效音」）——项目级固定，全片复用；改动留历史快照，标下游待复核。音色绑定与样本由 `easy_voice_assign` 执行（原 L3 编号，非独立阶段）。
    - **决策稿**：`plan/`（L1.5 导演规划、L4 分镜与两份口播稿）——项目级**当前生效版**；每次生成/编辑留历史快照、可回退，不随出片轮次重生成。
    - **生成物**：`shots/`（L5 逐镜多 Take：抽卡/局部重拍只新增 Take，绝不覆盖）+ `output/`（L6 成片多版本：每次合成新增 `version_XXX`，绝不覆盖），选中一版交付。
 3. **数据内部直读**：下游工具只需 `project_id`（+ 镜号 / 档位 / 重跑范围），上游产物由工具内部直接读数据底座，禁止把全量 `units` / `story_script` / `library` / `plan` 读进上下文再拼进下一个工具参数。
@@ -17,6 +19,9 @@ description: 新媒体工作台总控 SOP。一套材料从解析→故事→资
 5. **自检门禁、无人工确认按钮**：四道自检有缺口不放行下一层；自检通过即继续，确有需要由 agent 在对话里反问用户，不依赖界面点击；改上游标下游待复核、只重跑受影响范围。
 6. **局部复用优先，绝不整轮全量重跑**：分镜/导演规划是决策稿，复用当前生效版；要调整某几镜就 `easy_edit` 字段级改，或 `easy_visual_generate` 传 `shot_nos` 只给那几镜新增 Take；选错版就 `easy_version` 选回旧 Take/旧快照，不重跑整条链路。
 7. **人工编辑口子**：固定资产、决策稿、生成物每一个对象都能用 `easy_edit` 结构化字段级改（`layer` + `object` + `id` + `patch`），`content` 整层 JSON 仅作高阶兜底；人与界面编辑共用同一入口，写入留历史快照、标下游 `stale`。
+8. **设定图清单与服装口径（只列实现项）**：实体 6 类 = `role` 人物 / `creature` 动物·生物 / `scene` 场景 / `prop` 道具 / `ui` 界面 / `vfx` 特效；原始图/衍生图是素材来源，不登记为实体。`setting_shots` 只写 `easy_assets_fill_images` 能生成的项：role「身份设定图」+ 每套「${label} 穿好整套多角度 turnaround」、creature「身份设定图」、scene「场景主视角」、prop「道具单图」、vfx「特效参考图」、ui「原始嵌入图」；**禁止写「面部近景」「正侧背三视图」「时段变体」**。服装只写 `anchors`（3–5 条从头到脚锚点）+ `invariant` + `views`，**禁止再按妆容/发型/内搭/主服/鞋/配饰六字段写**。
+9. **音色只从真实清单选**：`voice_id` 只能来自宿主 `textToSpeech.snapshot()` 的 `available_voices`（由 `easy_project_status` 与 `easy_voice_assign` 返回，当前本地 `local-kokoro-zh` 共 9 个：`auto`、`zf_xiaobei`、`zf_xiaoni`、`zf_xiaoxiao`、`zf_xiaoyi`、`zm_yunjian`、`zm_yunxi`、`zm_yunxia`、`zm_yunyang`）。**禁止凭空编造音色 id**；非法旧绑定会自动回退并在 `warnings` 中回报。
+10. **补图后逐张看图验收，不忽略 warnings**：`easy_assets_fill_images` 返回 `review_checklist`（每张绝对路径 + 核对要点），必须逐张打开 path 看图核对身份/锚点/无水印/未臆造物品，**`filled` 数量不等于验收通过**；发现不符时按 `entity_ids` 重补或用 `easy_edit` 修正实体，绝不凭数量直接放行。工具返回的 `warnings`（丢弃字段、截断锚点、非法类型/音色等）须按提示修正输入，不得静默忽略。
 
 ## 首次建项目（固定资产，一次确立）
 
@@ -24,8 +29,7 @@ description: 新媒体工作台总控 SOP。一套材料从解析→故事→资
 |---|---|---|
 | L0 | `easy_source_parse`（items: `[{"index":0,"file":"绝对路径"}]`） | 解析无误；units 全量入库 |
 | L1 | `easy_story_build` | `coverage` 100% |
-| L2 | `easy_assets_extract` → `easy_assets_fill_images` | 设定图/设定文齐备 |
-| L3 | `easy_voice_assign` | 每个角色固定音色 + 音色样本 |
+| L2 | `easy_assets_extract` → `easy_assets_fill_images` → `easy_voice_assign` | 设定图逐张看图验收通过；每个 role/creature 固定音色 + 音色样本；背景音/特效音有参考先用参考、没给按分镜描述生成 |
 
 ## 决策稿（怎么拍 · 当前生效版，可回退）
 
@@ -44,8 +48,8 @@ description: 新媒体工作台总控 SOP。一套材料从解析→故事→资
 
 ## 随时查询、编辑与版本管理
 
-- `easy_project_status`：固定资产状态、决策稿当前生效版、逐镜 Take 计数与选中 Take、成片版本列表、历史快照、四道自检红绿灯、关键计数、产物路径与下游待复核 `stale`。
-- `easy_edit`：结构化字段级编辑（`layer` + `object` + `id` + `patch`），`content` 整层 JSON 兜底；留历史、标下游待复核；人与界面编辑共用同一入口。
+- `easy_project_status`：固定资产状态、决策稿当前生效版、逐镜 Take 计数与选中 Take、成片版本列表、历史快照、四道自检红绿灯、关键计数、产物路径、下游待复核 `stale` 与宿主真实 `available_voices`。
+- `easy_edit`：结构化字段级编辑（`layer` + `object` + `id` + `patch`），`content` 整层 JSON 兜底；留历史、标下游待复核；人与界面编辑共用同一入口。不得用它绕过 `easy_*` 增改设定图清单或服装六字段。
 - `easy_version`：对象级版本操作——`history` / `revert`（决策稿与固定资产历史快照回退）、`takes` / `select_take`（逐镜 Take 选版）、`versions` / `select_version`（成片版本选版）。
 
 ## 路线选择（两条都是正当路线）
@@ -59,3 +63,5 @@ description: 新媒体工作台总控 SOP。一套材料从解析→故事→资
 - 提示词是占位句：先用 `easy_visual_preview` 核对六段正文，禁止手改 prompt 绕过编译。
 - 机位空/运镜全固定：查 L4 `field_gap`，缺值保留空串，不伪造「固定」。
 - 成片时长不足：查 L1.5 时长核算与 L4 `total_duration_sec`，L6 `duration_check` 报缺口时不要交付残缺成片。
+- 两张脸/道具画错/只看数量：按 `review_checklist` 逐张看图验收，核对 `ref_images` 与 `appearance_text.facts`；只报「补了几张」不算完成。
+- 编造音色/字段被丢弃：先看 `available_voices` 与 `warnings`，按提示修正后重跑，不要复述旧账或英文回复用户。

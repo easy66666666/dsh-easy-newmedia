@@ -3,7 +3,8 @@ import assert from 'node:assert/strict'
 import fs from 'node:fs/promises'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
-import { backfillSettingShots, normalizeEntities } from '../lib/core/assets.js'
+import { backfillSettingShots, normalizeEntities, normalizeOutfit, fillImages } from '../lib/core/assets.js'
+import { ensureProject, writeLayer, writeLibrary, libSubDir } from '../lib/core/store.js'
 import { availableVoices, pickSafeVoice, voiceOptionsOf, voiceLabel } from '../lib/core/tts-voices.js'
 import { assignVoices } from '../lib/core/voice.js'
 
@@ -106,6 +107,86 @@ test('assignVoices 对已存在的非法 voice_binding 自愈，并回传可用�
     assert.equal(out.provider, 'local-kokoro-zh')
     const data = JSON.parse(await fs.readFile(path.join(root, 'library', 'entities.json'), 'utf8'))
     assert.equal(data.entities[0].voice_binding, 'auto')
+  } finally {
+    await fs.rm(tmp, { recursive: true, force: true })
+  }
+})
+
+test('normalizeOutfit / normalizeEntities 丢弃字段不再静默，逐条回传 warnings', () => {
+  const warnings = []
+  const outfits = normalizeEntities([{
+    entity_id: 'e1', type: 'role', canonical_name: '护士',
+    bogus_entity_field: '不要静默丢',
+    outfits: [{
+      label: '病号服', makeup: '淡妆', hair: '短发', color_hex: '#fff',
+      anchors: ['1', '2', '3', '4', '5', '6'], views: ['正面', '俯视'],
+      setting_image_path: '/not/registered.png',
+    }],
+  }], [], warnings)
+  const o = outfits[0].outfits[0]
+  assert.equal(o.anchors.length, 5)
+  assert.deepEqual(o.views, ['正面'])
+  assert.equal(o.setting_image_path, '')
+  assert.equal(o.color_hex, undefined)
+  assert.equal(o.makeup, undefined)
+  const fields = warnings.map((w) => `${w.field}:${(w.fields || []).join(',')}`)
+  assert.ok(fields.includes('legacy_fields:makeup,hair'))
+  assert.ok(fields.includes('unknown_fields:color_hex'))
+  assert.ok(fields.includes('unknown_fields:bogus_entity_field'))
+  assert.ok(warnings.some((w) => w.field === 'anchors' && /超过 5 条/.test(w.warning)))
+  assert.ok(warnings.some((w) => w.field === 'views' && /非法角度/.test(w.warning)))
+  assert.ok(warnings.some((w) => w.field === 'setting_image_path' && /已置空/.test(w.warning)))
+  for (const w of warnings) assert.equal(typeof w.warning, 'string')
+  const warn2 = []
+  normalizeEntities([{ canonical_name: '光效', type: 'light' }], [], warn2)
+  assert.ok(warn2.some((w) => w.field === 'type' && /回退为 prop/.test(w.warning)))
+})
+
+test('fillImages 返回逐张看图验收清单与字段告警，不只看 filled 数量', async () => {
+  const tmp = path.join(rootDir, 'test', '.tmp-review-hardening')
+  const root = path.join(tmp, 'proj')
+  await ensureProject(root)
+  const settingDir = libSubDir(root, 'setting')
+  await fs.mkdir(settingDir, { recursive: true })
+  await writeLibrary(root, { assets: [] })
+  await writeLayer(root, 'L2', {
+    entities: [{
+      entity_id: 'e1', type: 'role', canonical_name: '护士',
+      appearance_text: { facts: '短发，白色护士服', proposals: '' },
+      setting_shots: ['身份设定图', '病号服 穿好整套多角度 turnaround'],
+      setting_image_paths: [],
+      outfits: [{ outfit_id: 'o1', label: '病号服', anchors: ['浅蓝上衣', '白鞋'], color_hex: '#fff' }],
+    }],
+  }, { base: 'entities.json', history: false })
+  let n = 0
+  const adapter = {
+    generateImage: async ({ output_dir }) => {
+      const p = path.join(output_dir, `gen_${++n}.png`)
+      await fs.writeFile(p, 'png')
+      return { path: p }
+    },
+  }
+  try {
+    const res = await fillImages({}, root, adapter, {}, null)
+    assert.equal(res.filled, 2)
+    assert.equal(res.review_required, true)
+    assert.equal(res.review_checklist.length, 2)
+    assert.match(res.review_hint, /逐张打开 review_checklist\[\]\.path 看图验收/)
+    assert.deepEqual(res.review_checklist.map((r) => r.kind), ['identity', 'turnaround'])
+    for (const item of res.review_checklist) {
+      assert.ok(item.path && item.path.endsWith('.png'))
+      assert.ok(item.checks.length >= 2)
+      assert.ok(item.label.includes('护士'))
+    }
+    assert.match(res.review_checklist[1].checks.join('；'), /anchors/)
+    assert.ok(res.warnings.some((w) => w.field === 'unknown_fields' && w.fields.includes('color_hex')))
+    const idx = await fs.readFile(path.join(rootDir, 'lib/index.js'), 'utf8')
+    assert.match(idx, /renderFillImages/)
+    assert.match(idx, /逐张验收清单：/)
+    const skill = await fs.readFile(path.join(rootDir, 'SKILL.md'), 'utf8')
+    for (const kw of ['entities.json', 'library.json', 'available_voices', 'review_checklist', 'anchors', '面部近景']) {
+      assert.ok(skill.includes(kw), `SKILL.md 缺少硬约束关键词 ${kw}`)
+    }
   } finally {
     await fs.rm(tmp, { recursive: true, force: true })
   }

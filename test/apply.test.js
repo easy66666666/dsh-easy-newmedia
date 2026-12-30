@@ -32,4 +32,19 @@ test('apply 注册 14 个独立 easy_* 工具 + webServer 路由 + 远程方法'
   }
   assert.ok(routes.includes('/dsh-easy-newmedia/file'))
   assert.ok(ctx.get(name, false), 'NewMediaService 应注册为 cordis 服务')
+
+  const fill = tools.find((t) => t.name === 'easy_assets_fill_images')
+  const rendered = fill.output.render({}, {
+    ok: true, filled: 1,
+    review_required: true,
+    review_hint: '请逐张打开 review_checklist[].path 看图验收',
+    review_checklist: [{ index: 1, kind: 'identity', label: '护士 身份设定图', path: '/tmp/nurse.png', checks: ['核对五官', '无水印'] }],
+    warnings: [{ warning: '服装丢弃了未识别字段 color_hex' }],
+  })[0].text
+  assert.match(rendered, /请逐张打开 review_checklist\[\]\.path 看图验收/)
+  assert.match(rendered, /1\. \[identity\] 护士 身份设定图 -> \/tmp\/nurse\.png/)
+  assert.match(rendered, /核对五官；无水印/)
+  assert.match(rendered, /服装丢弃了未识别字段 color_hex/)
+  assert.match(tools.find((t) => t.name === 'easy_assets_extract').description, /禁止直接写 entities\.json/)
+  assert.match(tools.find((t) => t.name === 'easy_edit').description, /禁止直接写 entities\.json/)
 })

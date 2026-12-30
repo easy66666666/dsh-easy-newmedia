@@ -5,6 +5,7 @@
 > 版本：v1.0 设计稿 + v1.1~v1.5 修订 · 2026-12-29
 > 状态：**当前实现以文末「附录：v1.5 终版重构」为唯一口径**——14 个 `easy_*` 工具、49/49 单测、对象级版本模型（`library/` 固定资产 + `plan/` 决策稿 + `shots/` 逐镜多 Take + `output/` 成片多版本，无 `runs/`）、左右树 + 单 pane tab 前端、profile 源码软链接入并运行态激活。下面的 v1.0 正文与 §4.1 / §8.2 的「两级 run / 三 pane tab」为历史设计稿，仅作背景留档，**不要按正文实现**。
 > 已确认决策：§6 全部 7 点中仅 1~7 的分层与路线结论仍有效（六段式按模式统一、多图参考+首帧+尾帧、默认 25 步、语音方案 2、工具全用 `easy_` 新名、路线 A/B 都留、轻量导演规划 L1.5）；§8 的 tab 与 run 口径**已被 v1.1→v1.5 附录全面覆盖**。
+> **现行资产/流程口径（2026-12-30）以 `SKILL.md` + `lib/core/assets.js` + `lib/index.js` 为准**：实体 6 类（role/creature/scene/prop/ui/vfx，原始图与衍生图属素材层不登记为实体）、声音统一归 L2「声音」大类（人物/动物音色 + 背景音/特效音，非独立 L3 阶段）、服装 = 整套多角度 turnaround + 3–5 条 anchors、设定图清单只列 `fillImages` 实现项、音色只从宿主 `available_voices` 选、补图后按 `review_checklist` 逐张看图验收。下方正文 §3.4「4 类实体 / 六字段服装 / 面部近景+三视图」均为历史稿，仅作背景留档。
 
 ---
 
@@ -168,6 +169,8 @@
 | **输出** | `entities[]`（`entity_id` / `type` / `appearance_text` / `setting_shots` / `outfits` / 变体）、`library.json` |
 | **自检** | 设定图覆盖清单逐项达标（对照全部故事点会出现的角色/场景/道具/界面）；同名归并、同名不同实体不误合并 |
 | **给下层的机制** | L4 分镜只引用 `entity_id` / `outfit_id`，**不复述外貌**；L5 按 `entity_id` 从设定库取 `appearance_text` 与设定图路径挂参考 |
+
+> **【历史稿，已过时】** 以下「4 类实体 + 六字段服装 + 面部近景/三视图/时段变体」为 v1.0 设计留档，现行口径见文首 2026-12-30 注记与 `SKILL.md` / `lib/core/assets.js`：6 类实体（role/creature/scene/prop/ui/vfx）、服装整套多角度 turnaround + 3–5 条 anchors、设定图清单只列 `fillImages` 实现项。
 
 **设定资源分类设计（人物 / 建筑物 / 道具 / 衣服 / 界面）**：
 
