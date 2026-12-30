@@ -3,10 +3,12 @@ import assert from 'node:assert/strict'
 import fs from 'node:fs/promises'
 import os from 'node:os'
 import path from 'node:path'
-import { ensureProject, libSubDir, readLayer, readLibrary, writeLayer, writeLibrary } from '../lib/core/store.js'
-import { editObject } from '../lib/core/objects.js'
+import { ensureProject, libSubDir, layerPath, readLayer, readLibrary, writeLayer, writeLibrary } from '../lib/core/store.js'
+import { editObject, appendTake, appendVersion } from '../lib/core/objects.js'
+import { projectStatus } from '../lib/core/status.js'
 import { DEFAULT_VOICES, assignVoices } from '../lib/core/voice.js'
-import { normalizeEntities } from '../lib/core/assets.js'
+import { normalizeEntities, backfillSettingShots } from '../lib/core/assets.js'
+import { detectStoryCoverage } from '../lib/core/story.js'
 import { beatGaps, reconcileDirectorPlan } from '../lib/core/storyboard-gates.js'
 import { buildStoryboard } from '../lib/core/storyboard.js'
 import { parseSource } from '../lib/core/source.js'
@@ -239,4 +241,59 @@ test('L0 只读附件 EACCES 给出可操作提示，PDF 环境具备 .venv 自�
   assert.match(pdf, /function ensureVenv/)
   assert.match(pdf, /uv', \['venv', '--python', '3\.12'/)
   assert.match(pdf, /uv', \['pip', 'install', '--python', VENV_PYTHON, 'pymupdf'/)
+})
+
+test('status 返回完整 library.assets，恢复设定图与原图页签', async () => {
+  const root = await tmpRoot()
+  const p = path.join(libSubDir(root, 'original'), 'p001.png')
+  await fs.writeFile(p, 'png', 'utf8')
+  await writeLibrary(root, { assets: [{ asset_id: 'a1', path: p, kind: 'original', usage: [] }] })
+  const st = await projectStatus(root, { owner: 'default' })
+  assert.equal(st.ok, true)
+  assert.equal(st.library.asset_count, 1)
+  assert.equal(st.library.assets.length, 1)
+  assert.equal(st.library.assets[0].path, p)
+})
+
+test('backfillSettingShots 清理 [object Object] 与空清单', () => {
+  const entities = [
+    { entity_id: 'e1', type: 'role', canonical_name: '患者', setting_shots: ['[object Object]'], outfits: [{ label: '病号服' }] },
+    { entity_id: 'e2', type: 'ui', canonical_name: '二维码', setting_shots: [] },
+    { entity_id: 'e3', type: 'scene', canonical_name: '病区', setting_shots: ['主视角'] },
+  ]
+  backfillSettingShots(entities)
+  assert.deepEqual(entities[0].setting_shots, ['面部近景', '正侧背三视图', '病号服 全身'])
+  assert.deepEqual(entities[1].setting_shots, ['原始嵌入图'])
+  assert.deepEqual(entities[2].setting_shots, ['主视角'])
+})
+
+test('story.js 与 selfcheck.js 共用一份 detectStoryCoverage，返回 ok 字段', () => {
+  const units = [{ unit_id: 'u1' }, { unit_id: 'u2' }]
+  const beat = { beat_id: 'B1', unit_ids: ['u1', 'u2'], story_text: '文本', must_not_omit: ['要点'] }
+  assert.equal(detectStoryCoverage({ beats: [beat] }, units).ok, true)
+  assert.equal(detectStoryCoverage({ beats: [beat] }, units).has_gap, false)
+  assert.equal(detectStoryCoverage({ beats: [{ ...beat, unit_ids: ['u1'] }] }, units).ok, false)
+})
+
+test('editObject 支持 scene_no 与 L5/L6 指定 Take/版本 meta 编辑', async () => {
+  const root = await tmpRoot()
+  await writeLayer(root, 'L1.5', {
+    director_plan: { scenes: [{ scene_no: 1, title: 'A' }, { scene_no: 2, title: 'B' }] },
+  }, { base: 'director_plan.json' })
+  await editObject(root, { layer: 'L1.5', object: 'scenes', id: '2', patch: { title: 'B2' } })
+  const dp = await readLayer(root, 'L1.5', '', 'director_plan.json')
+  assert.equal(dp.director_plan.scenes[1].title, 'B2')
+
+  await appendTake(root, 1, { status: 'pending', dialogue: '台词1' })
+  await appendTake(root, 2, { status: 'pending', dialogue: '台词2' })
+  await editObject(root, { layer: 'L5', base: 'shot_002.json', content: { status: 'completed', dialogue: '改后' } })
+  const meta2 = JSON.parse(await fs.readFile(path.join(root, 'shots', 'shot_002', 'take_001.meta.json'), 'utf8'))
+  assert.equal(meta2.dialogue, '改后')
+
+  await appendVersion(root, { filename: 'a.mp4' })
+  await appendVersion(root, { filename: 'b.mp4' })
+  await editObject(root, { layer: 'L6', base: 'version_001.meta.json', content: { filename: 'b-rename.mp4' } })
+  const v1 = JSON.parse(await fs.readFile(path.join(root, 'output', 'version_001.meta.json'), 'utf8'))
+  assert.equal(v1.filename, 'b-rename.mp4')
+  assert.equal(await layerPath(root, 'L6', '', 'version_001.meta.json'), path.join(root, 'output', 'version_001.meta.json'))
 })
