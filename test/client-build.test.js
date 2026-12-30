@@ -140,7 +140,7 @@ test('主区导航收敛为一处：无重复 1-8 阶段排、高度铺满且内
   assert.match(shell, /ProjectModal/) // 项目管理弹层
   assert.match(theme, /\.nm-lg-root\{[^}]*height:100%[^}]*overflow:hidden/)
   assert.match(theme, /\.nm-body\{[^}]*flex:1[^}]*min-height:0[^}]*overflow:hidden/)
-  assert.match(theme, /\.nm-work\{min-height:0;overflow:auto\}/)
+  assert.match(theme, /\.nm-work\{display:flex;flex-direction:column;min-height:0;overflow:auto\}/)
 })
 
 test('正文块不铺裸命令，且已移除无用的指令弹层死代码', async () => {
