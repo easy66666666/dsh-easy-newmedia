@@ -5,8 +5,11 @@ import os from 'node:os'
 import path from 'node:path'
 import vm from 'node:vm'
 import { fileURLToPath } from 'node:url'
-import { cleanContextText, extractImageContext, buildDescribeTargets, describeImageAssets } from '../lib/core/image-describe.js'
-import { ensureProject, registerAsset, readLibrary } from '../lib/core/store.js'
+import {
+  cleanContextText, extractImageContext, buildDescribeTargets,
+  describeImageAssets, describeProjectImages, ensureImageDescriptions,
+} from '../lib/core/image-describe.js'
+import { ensureProject, registerAsset, readLibrary, writeLibrary } from '../lib/core/store.js'
 
 const rootDir = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..')
 async function tmpRoot() {
@@ -134,4 +137,86 @@ test('entityImageRefs 对 ui 实体按图描述精确匹配，不再全量挂 ov
   const entity = { entity_id: 'ui_wechat_mini_program', type: 'ui', canonical_name: '微信小程序住院登记界面', aliases: [] }
   const refs = mod.entityImageRefs(entity, {}, assets)
   assert.equal(Array.from(refs.originals).join(','), '/p/mini.png', '只应命中与实体描述相关的那一张原图')
+})
+
+function describeCtx(label, calls) {
+  return {
+    get: (name) => name === 'attachments' ? {
+      admitPromptContent: async () => [{ type: 'image', attachment: { id: 'att-1' } }],
+    } : null,
+    agents: {
+      create: async ({ setup }) => {
+        calls.count += 1
+        const tools = []
+        let done
+        const idle = new Promise((r) => { done = r })
+        setup({ effect: (fn) => fn(), tools: { register: (t) => tools.push(t), guard: () => {} }, on: () => {} })
+        return {
+          agent: {
+            followup() {
+              setTimeout(async () => {
+                await tools[0].execute({ title: label, description: `${label}，供患者按图完成操作`, kind: '界面截图' })
+                done()
+              }, 0)
+            },
+            whenIdle: () => idle,
+          },
+          dispose: async () => {},
+        }
+      },
+    },
+  }
+}
+
+async function assetWithImage(root, name) {
+  const img = path.join(root, 'library', 'original', name)
+  await fs.mkdir(path.dirname(img), { recursive: true })
+  await fs.writeFile(img, 'fake-png')
+  return registerAsset(root, { path: img, kind: 'original', usage: [] })
+}
+
+test('ensureImageDescriptions 跳过已有描述的图，不拉起视觉 agent、不覆盖人工编辑', async () => {
+  const root = await tmpRoot()
+  const a = await assetWithImage(root, 'a.png')
+  const lib = await readLibrary(root)
+  lib.assets.find((x) => x.asset_id === a.asset_id).description = '人工手写的描述'
+  await writeLibrary(root, lib)
+  const calls = { count: 0 }
+  const out = await ensureImageDescriptions(describeCtx('自动', calls), root)
+  assert.equal(out.skipped, true)
+  assert.equal(calls.count, 0)
+  assert.equal((await readLibrary(root)).assets[0].description, '人工手写的描述')
+})
+
+test('ensureImageDescriptions 自动补缺描述，补齐后幂等且人工改稿不被覆盖', async () => {
+  const root = await tmpRoot()
+  await assetWithImage(root, 'b.png')
+  const calls = { count: 0 }
+  const out = await ensureImageDescriptions(describeCtx('自动图注', calls), root)
+  assert.equal(out.described, 1)
+  assert.equal(calls.count, 1)
+  assert.match((await readLibrary(root)).assets[0].description, /自动图注/)
+  const lib = await readLibrary(root)
+  lib.assets[0].description = '人工改过的描述'
+  await writeLibrary(root, lib)
+  const out2 = await ensureImageDescriptions(describeCtx('不该出现', calls), root)
+  assert.equal(out2.skipped, true)
+  assert.equal(calls.count, 1, '补齐后不应再次拉起视觉 agent')
+  assert.equal((await readLibrary(root)).assets[0].description, '人工改过的描述')
+})
+
+test('describeProjectImages 默认只补缺，force 才强制重生成', async () => {
+  const root = await tmpRoot()
+  await assetWithImage(root, 'c.png')
+  const lib = await readLibrary(root)
+  lib.assets[0].description = '人工描述'
+  await writeLibrary(root, lib)
+  const calls = { count: 0 }
+  const out1 = await describeProjectImages(describeCtx('新生成', calls), root)
+  assert.equal(out1.described, 0)
+  assert.equal(calls.count, 0)
+  const out2 = await describeProjectImages(describeCtx('强制重生成', calls), root, { force: true })
+  assert.equal(out2.described, 1)
+  assert.equal(calls.count, 1)
+  assert.match((await readLibrary(root)).assets[0].description, /强制重生成/)
 })
