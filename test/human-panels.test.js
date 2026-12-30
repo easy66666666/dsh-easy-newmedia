@@ -1,0 +1,138 @@
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import fs from 'node:fs/promises'
+import os from 'node:os'
+import path from 'node:path'
+import { fileURLToPath } from 'node:url'
+import { ensureProject, writeLayer, writeLibrary, readProject, libSubDir } from '../lib/core/store.js'
+import { normalizeEntities, normalizeOutfit, backfillSettingShots, turnaroundPrompt, OUTFIT_VIEWS } from '../lib/core/assets.js'
+import { buildSoundscape, readAudioRef, writeAudioRef, toEnglishSound } from '../lib/core/audio-ref.js'
+import { compileOfficialPrompt } from '../lib/core/h3-official.js'
+import { buildOptions, assetBucket, projectStatus } from '../lib/core/status.js'
+
+const rootDir = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..')
+
+async function tmpRoot() {
+  const dir = await fs.mkdtemp(path.join(os.tmpdir(), 'nm-human-'))
+  const root = path.join(dir, 'workspace', 'dsh-easy-newmedia')
+  await ensureProject(root)
+  return root
+}
+
+test('服装按业界改为整套多角度 turnaround + 3–5 锚点，兼容旧六字段只读展示', () => {
+  const entities = normalizeEntities({
+    entities: [{
+      entity_id: 'e1', type: 'role', canonical_name: '护士',
+      outfits: [
+        { label: '病号服', anchors: ['浅蓝短袖上衣', '同色宽松长裤', '白色软底鞋'] },
+        { label: '旧版白大褂', makeup: '淡妆', hair: '短发', top: '浅色衬衫', main: '白大褂', shoes: '白鞋', accessories: '听诊器' },
+      ],
+    }],
+  }, [])
+  const [o1, o2] = entities[0].outfits
+  for (const o of [o1, o2]) {
+    assert.deepEqual(o.views, [...OUTFIT_VIEWS])
+    for (const dead of ['makeup', 'hair', 'top', 'main', 'shoes', 'accessories', 'delta']) {
+      assert.equal(o[dead], undefined, `服装不应再拆 ${dead}`)
+    }
+  }
+  assert.deepEqual(o1.anchors, ['浅蓝短袖上衣', '同色宽松长裤', '白色软底鞋'])
+  assert.equal(o2.anchors.length, 5, '旧六字段合并为不超过 5 条锚点')
+  assert.match(o2.anchors.join(' '), /白大褂/)
+  const prompt = turnaroundPrompt(entities[0], o1)
+  assert.match(prompt, /正面 \/ 侧面 \/ 背面 \/ 3\/4/)
+  assert.match(prompt, /neutral grey seamless studio background/)
+  assert.match(prompt, /no text, no labels, no watermarks/)
+  const legacy = normalizeOutfit({ label: '旧装' }, '护士', 0)
+  assert.equal(Array.isArray(legacy.anchors), true)
+  backfillSettingShots(entities)
+  assert.ok(entities[0].setting_shots.some((s) => /穿好整套多角度 turnaround/.test(s)))
+})
+
+test('实体层与素材层分开：原始图/衍生图按来源分桶，status.options 提供全部中文可选值', async () => {
+  const root = await tmpRoot()
+  const orig = path.join(libSubDir(root, 'original'), 'p001.png')
+  const derived = path.join(libSubDir(root, 'setting'), 'nurse_turnaround.png')
+  await fs.writeFile(orig, 'png')
+  await fs.writeFile(derived, 'png')
+  await writeLibrary(root, {
+    assets: [
+      { asset_id: 'a1', path: orig, kind: 'original', usage: ['overlay'], title: '住院登记小程序首页', description: '扫码办理入院' },
+      { asset_id: 'a2', path: derived, kind: 'generated', usage: ['setting'], setting_group: 'role_护士', title: '护士病号服 turnaround' },
+    ],
+  })
+  await writeLayer(root, 'L2', {
+    entities: [{ entity_id: 'e1', type: 'role', canonical_name: '护士', outfits: [{ outfit_id: 'o1', label: '病号服', anchors: ['蓝上衣'] }] }],
+  }, { base: 'entities.json', history: false })
+  await writeLayer(root, 'L0', [{ unit_id: 'u1', title: '办理入院' }], { base: 'units.json', history: false })
+  await writeLayer(root, 'L1', { story_script: { beats: [{ beat_id: 'B1', title: '办理入院' }] } }, { base: 'story_script.json', history: false })
+  await writeLayer(root, 'L4', { shots: [{ shot_no: 1, visual_action: '护士讲解' }] }, { history: false })
+
+  const st = await projectStatus(root, { owner: 'default' })
+  assert.equal(st.library.original_count, 1)
+  assert.equal(st.library.derived_count, 1)
+  assert.equal(assetBucket({ kind: 'original', path: orig, usage: ['overlay'] }), 'original')
+  assert.equal(assetBucket({ kind: 'generated', path: derived, usage: ['setting'] }), 'derived')
+  assert.equal(st.options.entities[0].label, '护士（人物）')
+  assert.equal(st.options.entities[0].outfits[0].label, '护士 · 病号服（整套 turnaround）')
+  assert.equal(st.options.originalImages.length, 1)
+  assert.equal(st.options.settingImages.length, 1)
+  assert.equal(st.options.units[0].label, '办理入院（u1）')
+  assert.equal(st.options.beats[0].label, '办理入院（B1）')
+  assert.match(st.options.shots[0].label, /第 1 镜 · 护士讲解/)
+  assert.ok(st.options.voiceOptions.some((v) => v.label.includes('晓晓')))
+  assert.ok(st.options.entityTypes.some((t) => t.value === 'scene' && t.label === '场景'))
+})
+
+test('背景音效参考优先，没给按分镜描述编译环境音与配乐', async () => {
+  const root = await tmpRoot()
+  assert.equal((await readAudioRef(root)).source, 'auto')
+  const shot = { shot_no: 1, visual_action: '患者走医院走廊', sfx: '走廊安静底噪与远处推车声' }
+  const auto = buildSoundscape(shot, await readAudioRef(root))
+  assert.match(auto.soundscape, /quiet indoor room tone/)
+  assert.match(auto.music, /voiceover clear/)
+  assert.equal(auto.source, 'auto')
+  const autoPrompt = compileOfficialPrompt(shot, { audio_ref: await readAudioRef(root) })
+  assert.match(autoPrompt.prompt, /overall_soundscape:.*quiet indoor room tone/)
+  assert.doesNotMatch(autoPrompt.prompt, /non_diegetic_music: N\/A/)
+
+  await writeAudioRef(root, { description: '雨点敲窗与远处闷雷', bgm: '低音量大提琴铺底', source: 'provided' })
+  const ref = await readAudioRef(root)
+  assert.equal(ref.source, 'provided')
+  const provided = buildSoundscape(shot, ref)
+  assert.match(provided.soundscape, /heavy rain patter/)
+  assert.match(provided.music, /cello/)
+  const providedPrompt = compileOfficialPrompt(shot, { audio_ref: ref })
+  assert.match(providedPrompt.prompt, /overall_soundscape:.*heavy rain patter/)
+  assert.match(providedPrompt.prompt, /non_diegetic_music:.*cello/)
+  assert.equal(toEnglishSound('安静的病房室内底噪'), 'quiet indoor room tone with faint distant corridor activity')
+  assert.ok((await readProject(root)).audio_ref.description.includes('雨点'))
+})
+
+test('前端所有修改框：引用下拉/多选、不手填 id、引用可点跳转、服装 turnaround', async () => {
+  const dir = path.join(rootDir, 'lib', 'client-src')
+  const ui = await fs.readFile(path.join(dir, '03-ui.js'), 'utf8')
+  const meta = await fs.readFile(path.join(dir, '03a-editor-meta.js'), 'utf8')
+  const editor = await fs.readFile(path.join(dir, '03b-object-editor.js'), 'utf8')
+  const forms = await fs.readFile(path.join(dir, '03c-forms.js'), 'utf8')
+  const assetForms = await fs.readFile(path.join(dir, '29-asset-forms.js'), 'utf8')
+  const assets = await fs.readFile(path.join(dir, '30-block-assets.js'), 'utf8')
+  const client = await fs.readFile(path.join(rootDir, 'lib', 'client.js'), 'utf8')
+
+  assert.match(ui, /f\.type === 'multiselect' \|\| f\.type === 'checklist'/)
+  assert.match(ui, /function OptionChip\(props\)/)
+  assert.match(meta, /INTERNAL_ID_KEYS/)
+  assert.match(editor, /内部标识，只读/)
+  assert.match(editor, /renderMultiField\('entity_refs', entityRefOptions\(\)\)/)
+  assert.match(forms, /function shotEditForm/)
+  assert.match(forms, /optionsFrom: nmEntityRefChoices/)
+  assert.match(forms, /optionsFrom: function \(o\) \{ return o\.settingImages \}/)
+  assert.match(assetForms, /整套外观锚点（3–5 行，从头到脚只写这一套）/)
+  assert.match(assetForms, /设置背景音效参考/)
+  assert.match(assets, /原始图 ' \+ originals\.length/)
+  assert.match(assets, /衍生图 ' \+ derived\.length/)
+  assert.match(assets, /onJump: function \(\) \{ jump\('服装', e\.entity_id\) \}/)
+  assert.match(client, /穿好整套多角度 turnaround/)
+  assert.doesNotMatch(forms, /引用的 unit_id（逗号或换行分隔）/)
+  assert.doesNotMatch(assetForms, /setting_group', label: '所属实体分组'/)
+})
