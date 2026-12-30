@@ -77,7 +77,7 @@ test('实体层与素材层分开：原始图/衍生图按来源分桶，status.
   assert.equal(st.options.entities[0].outfits[0].label, '护士 · 病号服（整套 turnaround）')
   assert.equal(st.options.originalImages.length, 1)
   assert.equal(st.options.settingImages.length, 1)
-  assert.equal(st.options.units[0].label, '办理入院（u1）')
+  assert.equal(st.options.units[0].label, '办理入院')
   assert.equal(st.options.beats[0].label, '办理入院（B1）')
   assert.match(st.options.shots[0].label, /第 1 镜 · 护士讲解/)
   assert.ok(st.options.voiceOptions.some((v) => v.label.includes('晓晓')))
@@ -148,11 +148,12 @@ test('设定图清单与实图拆开、音色收回资产、旧通用对象编�
   assert.doesNotMatch(shell, /L3: BlockAssets/)
   assert.doesNotMatch(shell, /key === 'L3'/)
 
-  // 设定图清单只读并标已有/待补，已生成设定图单独展示缩略图
+  // 设定图清单每项配缩略图并标已有/待补，不重复渲染同一批身份设定图
   assert.match(assets, /function settingShotImage\(/)
-  assert.match(assets, /设定图清单（计划项 · 待补图不会当成已有图）/)
+  assert.match(assets, /设定图清单（已有配缩略图；待补不会当成已有图）/)
   assert.match(assets, /ready \? '已有' : '待补'/)
-  assert.match(assets, /已生成设定图：/)
+  assert.match(assets, /ready \? Thumb\(\{ path: ready/)
+  assert.doesNotMatch(assets, /已生成设定图：/)
   assert.doesNotMatch(assets, /OptionChip\(\{ label: String\(s\), onJump/)
 
   // 旧通用对象编辑器（对象集合/对象/手填引用/JSON 高阶）已删除
