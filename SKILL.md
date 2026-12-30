@@ -23,13 +23,14 @@ description: 新媒体工作台总控 SOP。一套材料从解析→故事→资
 9. **音色只从真实清单选**：`voice_id` 只能来自宿主 `textToSpeech.snapshot()` 的 `available_voices`（由 `easy_project_status` 与 `easy_voice_assign` 返回，当前本地 `local-kokoro-zh` 共 9 个：`auto`、`zf_xiaobei`、`zf_xiaoni`、`zf_xiaoxiao`、`zf_xiaoyi`、`zm_yunjian`、`zm_yunxi`、`zm_yunxia`、`zm_yunyang`）。**禁止凭空编造音色 id**；非法旧绑定会自动回退并在 `warnings` 中回报。
 10. **补图后逐张看图验收，不忽略 warnings**：`easy_assets_fill_images` 返回 `review_checklist`（每张绝对路径 + 核对要点），必须逐张打开 path 看图核对身份/锚点/无水印/未臆造物品，**`filled` 数量不等于验收通过**；发现不符时按 `entity_ids` 重补或用 `easy_edit` 修正实体，绝不凭数量直接放行。工具返回的 `warnings`（丢弃字段、截断锚点、非法类型/音色等）须按提示修正输入，不得静默忽略。
 11. **L0 图描述有缺口必须补齐，不许带空描述进 L1**：`easy_source_parse` 输出里的「图描述：成功 N 张 / 失败 N 张 + 失败原因」与 `easy_project_status` 的 `gate_summary.image_descriptions` 是硬门禁。只要 `failed > 0`、`missing_description_count > 0` 或 `placeholder_title_count > 0`，就必须先按失败原因修复并调 `describeAssets(force: true)`（或让用户在界面点「⟳ 重生成图描述」）补齐，再进 `easy_story_build`；**禁止把「解析完成」当成图注已完成，禁止静默忽略失败原因**。
+12. **设定文只写可观测外观，实体字段按规范写**：`appearance_text.facts` 只写颜色/服装/发型/形状/材质等物理外观，**禁止把剧情、电话、日期、办理流程写进 facts，禁止把设定文原文当画面文字渲染**；每个实体必须显式写 `type`（不是 `entity_type`），`ui` 实体必须填 `overlay_refs`（至少 1 张 usage:overlay 浮层原图绝对路径），缺字段与回退都会以 `warnings` 回报，须按提示修正。
 
 ## 首次建项目（固定资产，一次确立）
 
 | 步 | 工具 | 自检 |
 |---|---|---|
 | L0 | `easy_source_parse`（items: `[{"index":0,"file":"绝对路径"}]`） | 解析无误；units 全量入库；输出必须显示「图描述：成功 N 张 / 失败 0 张」，且 `easy_project_status` 的 `image_descriptions` 门禁通过（原图有内容标题与一句话描述、units 无占位标题） |
-| L1 | `easy_story_build` | `coverage` 100% |
+| L1 | `easy_story_build` | `coverage` 100%（含每拍 `source_images` 至少 1 张真实原图绝对路径，不含纯文字单元） |
 | L2 | `easy_assets_extract` → `easy_assets_fill_images` → `easy_voice_assign` | 设定图逐张看图验收通过；每个 role/creature 固定音色 + 音色样本；背景音/特效音有参考先用参考、没给按分镜描述生成 |
 
 ## 决策稿（怎么拍 · 当前生效版，可回退）
@@ -64,6 +65,7 @@ description: 新媒体工作台总控 SOP。一套材料从解析→故事→资
 - 提示词是占位句：先用 `easy_visual_preview` 核对六段正文，禁止手改 prompt 绕过编译。
 - 机位空/运镜全固定：查 L4 `field_gap`，缺值保留空串，不伪造「固定」。
 - 成片时长不足：查 L1.5 时长核算与 L4 `total_duration_sec`，L6 `duration_check` 报缺口时不要交付残缺成片。
-- 两张脸/道具画错/只看数量：按 `review_checklist` 逐张看图验收，核对 `ref_images` 与 `appearance_text.facts`；只报「补了几张」不算完成。
+- 两张脸/道具画错/文字被画进图/只看数量：按 `review_checklist` 逐张看图验收，核对 `ref_images` 与 `appearance_text.facts` 里的可观测外观项，并确认画面无文字、无水印、身份与换装图为同一张脸；只报「补了几张」不算完成。
+- 故事层 `source_images` 全空：属 L1 硬门禁失败（`coverage.beats_without_source_images`），须用 `easy_story_build` 重生成或 `easy_edit` 逐拍补真实原图路径，禁止带空引用进 L2。
 - 编造音色/字段被丢弃：先看 `available_voices` 与 `warnings`，按提示修正后重跑，不要复述旧账或英文回复用户。
 - 原图叫「第N页/嵌入图N」、描述为空：查 `easy_source_parse` 输出的图描述失败原因与 `easy_project_status` 的 `image_descriptions` 门禁；补描述后再进 L1，不能当没看见。

@@ -269,8 +269,8 @@ test('backfillSettingShots 清理 [object Object] 与空清单', () => {
 })
 
 test('story.js 与 selfcheck.js 共用一份 detectStoryCoverage，返回 ok 字段', () => {
-  const units = [{ unit_id: 'u1' }, { unit_id: 'u2' }]
-  const beat = { beat_id: 'B1', unit_ids: ['u1', 'u2'], story_text: '文本', must_not_omit: ['要点'] }
+  const units = [{ unit_id: 'u1', images: ['/p/u1.png'] }, { unit_id: 'u2', images: ['/p/u2.png'] }]
+  const beat = { beat_id: 'B1', unit_ids: ['u1', 'u2'], story_text: '文本', must_not_omit: ['要点'], source_images: ['/p/u1.png'] }
   assert.equal(detectStoryCoverage({ beats: [beat] }, units).ok, true)
   assert.equal(detectStoryCoverage({ beats: [beat] }, units).has_gap, false)
   assert.equal(detectStoryCoverage({ beats: [{ ...beat, unit_ids: ['u1'] }] }, units).ok, false)

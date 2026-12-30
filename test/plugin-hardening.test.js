@@ -56,7 +56,8 @@ test('道具身份图提示词有专用约束，缺 facts 时不臆造无关物�
   const src = await fs.readFile(path.join(rootDir, 'lib/core/assets.js'), 'utf8')
   assert.match(src, /Isolated prop reference sheet/)
   assert.match(src, /no unrelated objects/)
-  assert.match(src, /No detailed appearance facts provided; follow the entity name literally/)
+  const anchors = await fs.readFile(path.join(rootDir, 'lib/core/visual-anchors.js'), 'utf8')
+  assert.match(anchors, /No detailed appearance facts provided; follow the entity name literally/)
 })
 
 test('整页原图描述取正文摘要，嵌入图有用途标签', async () => {

@@ -176,7 +176,10 @@ def main():
                 continue
             digest = hashlib.sha256(blob).hexdigest()
             if digest in seen_hashes:
+                # 跨页去重复用旧文件：引用标记必须指向真实存在的文件名，不能按当前页重编。
                 img_rel = seen_hashes[digest]
+                ref = "[[IMG:%s]]" % os.path.splitext(os.path.basename(img_rel))[0]
+                dedup_reused = True
             else:
                 ext = info.get("ext", "png").lower()
                 if ext not in ("png", "jpg", "jpeg", "webp", "gif", "bmp"):
@@ -185,14 +188,15 @@ def main():
                 with open(os.path.join(out_dir, img_rel), "wb") as f:
                     f.write(blob)
                 seen_hashes[digest] = img_rel
+                ref = "[[IMG:%s]]" % os.path.splitext(os.path.basename(img_rel))[0]
+                dedup_reused = False
                 extracted_count += 1
             rects = page.get_image_rects(xref) or []
             bbox = [round(rects[0].x0, 1), round(rects[0].y0, 1),
                     round(rects[0].x1, 1), round(rects[0].y1, 1)] if rects else None
-            ref = "[[IMG:p%03d_i%02d]]" % (pno, len(found) + 1)
             found.append({
                 "path": img_rel, "ref": ref, "width": w, "height": h,
-                "bbox": bbox, "xref": xref,
+                "bbox": bbox, "xref": xref, "deduplicated": dedup_reused,
                 "caption": nearby_caption(bbox, text_blocks_by_page[i]),
             })
 
