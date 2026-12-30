@@ -5,7 +5,7 @@ import os from 'node:os'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { ensureProject, writeLayer, writeLibrary, readProject, libSubDir } from '../lib/core/store.js'
-import { normalizeEntities, normalizeOutfit, backfillSettingShots, turnaroundPrompt, OUTFIT_VIEWS } from '../lib/core/assets.js'
+import { ENTITY_TYPES, normalizeEntities, normalizeOutfit, backfillSettingShots, turnaroundPrompt, OUTFIT_VIEWS } from '../lib/core/assets.js'
 import { buildSoundscape, readAudioRef, writeAudioRef, toEnglishSound } from '../lib/core/audio-ref.js'
 import { compileOfficialPrompt } from '../lib/core/h3-official.js'
 import { buildOptions, assetBucket, projectStatus } from '../lib/core/status.js'
@@ -162,4 +162,41 @@ test('设定图清单与实图拆开、音色收回资产、旧通用对象编�
   assert.doesNotMatch(editor, /renderEditorField|renderMultiField/)
   assert.match(editor, /rpc\('revertSnapshot'/)
   assert.doesNotMatch(client, /对象集合/)
+})
+
+test('实体 6 类（含动物/生物与特效）、声音大类分两子类、实体页按类型筛选分组', async () => {
+  const dir = path.join(rootDir, 'lib', 'client-src')
+  const theme = await fs.readFile(path.join(dir, '01-theme.js'), 'utf8')
+  const assets = await fs.readFile(path.join(dir, '30-block-assets.js'), 'utf8')
+  const client = await fs.readFile(path.join(rootDir, 'lib', 'client.js'), 'utf8')
+
+  assert.deepEqual(ENTITY_TYPES, ['role', 'creature', 'scene', 'prop', 'ui', 'vfx'])
+  const types = buildOptions({}).entityTypes
+  assert.deepEqual(types.map((t) => t.label), ['人物', '动物/生物', '场景', '道具', '界面', '特效'])
+  assert.deepEqual(buildOptions({}).soundCategories.map((c) => c.label), ['人物/动物音色', '背景音/特效音'])
+
+  const entities = normalizeEntities({ entities: [
+    { type: 'creature', canonical_name: '导盲犬' },
+    { type: 'vfx', canonical_name: '雾化光效' },
+  ] }, [])
+  backfillSettingShots(entities)
+  assert.deepEqual(entities[0].setting_shots, ['正面', '侧面', '背面'])
+  assert.deepEqual(entities[1].setting_shots, ['特效参考图'])
+
+  // 左侧页签：音色与背景音合并为「声音」
+  assert.match(theme, /sub: \['实体', '原始图', '衍生图', '服装', '声音'\]/)
+  assert.doesNotMatch(theme, /'音色', '背景音'/)
+
+  // 实体页按 6 类筛选 + 分组标题，声音页内部分两块
+  assert.match(assets, /typeState = useState\(''\)/)
+  assert.match(assets, /groups\.filter\(function \(g\) \{ return \(!typeFilter \|\| typeFilter === g\.value\) && g\.items\.length \}\)/)
+  assert.match(assets, /g\.label \+ ' · ' \+ g\.items\.length/)
+  assert.match(assets, /function soundBlock\(\)/)
+  assert.match(assets, /① 人物\/动物音色/)
+  assert.match(assets, /② 背景音\/特效音/)
+  assert.match(assets, /jump\('声音', e\.entity_id\)/)
+  assert.doesNotMatch(assets, /sub === '音色'/)
+  assert.doesNotMatch(assets, /sub === '背景音'/)
+  assert.match(client, /typeState = useState\(''\)/)
+  assert.match(client, /① 人物\/动物音色/)
 })
