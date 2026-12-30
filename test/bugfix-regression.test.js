@@ -262,7 +262,7 @@ test('backfillSettingShots 清理 [object Object] 与空清单', () => {
     { entity_id: 'e3', type: 'scene', canonical_name: '病区', setting_shots: ['主视角'] },
   ]
   backfillSettingShots(entities)
-  assert.deepEqual(entities[0].setting_shots, ['面部近景', '正侧背三视图', '病号服 穿好整套多角度 turnaround'])
+  assert.deepEqual(entities[0].setting_shots, ['身份设定图', '病号服 穿好整套多角度 turnaround'])
   assert.deepEqual(entities[1].setting_shots, ['原始嵌入图'])
   assert.deepEqual(entities[2].setting_shots, ['主视角'])
 })

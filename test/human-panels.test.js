@@ -180,7 +180,7 @@ test('实体 6 类（含动物/生物与特效）、声音大类分两子类、�
     { type: 'vfx', canonical_name: '雾化光效' },
   ] }, [])
   backfillSettingShots(entities)
-  assert.deepEqual(entities[0].setting_shots, ['正面', '侧面', '背面'])
+  assert.deepEqual(entities[0].setting_shots, ['身份设定图'])
   assert.deepEqual(entities[1].setting_shots, ['特效参考图'])
 
   // 左侧页签：音色与背景音合并为「声音」
