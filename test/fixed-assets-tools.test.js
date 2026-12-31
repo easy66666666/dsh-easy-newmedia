@@ -157,11 +157,14 @@ test('P0: 重建道具时排除旧错图参考，并替换实体当前设定图�
     },
   }
   const res = await fillImages({}, root, adapter, { entity_ids: ['e5_prop'], missing_only: false })
-  assert.equal(res.filled, 1)
+  assert.equal(res.filled, 2, '主体图 + 道具背面衍生图各自独立单张')
   assert.deepEqual(seenRefs[0], [], '旧错图不得作为重建参考图')
   const entities = await readLayer(root, 'L2', '', 'entities.json')
   assert.deepEqual(entities.entities[0].setting_image_paths, [res.review_checklist[0].path],
     '重建应替换旧图引用，不能无限累积旧「重建」结论')
+  assert.equal(entities.entities[0].setting_derived.length, 1)
+  assert.match(entities.entities[0].setting_derived[0].label, /道具背面图/)
+  assert.deepEqual(seenRefs[1], [res.review_checklist[0].path], '背面衍生图以新主体图为唯一锚点')
 })
 
 test('P2: 多件物品组合道具走平铺陈列板，单件道具走单张主体主图不做四宫格拼接', () => {

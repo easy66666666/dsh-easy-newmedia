@@ -29,7 +29,9 @@ test('设定图清单与 fillImages 实际生成路径一一对应，不再承�
   ]
   backfillSettingShots(entities)
   assert.deepEqual(entities[0].setting_shots, ['身份主图', '病号服 正/侧/背三视图'])
-  assert.deepEqual(entities[1].setting_shots, ['场景主视角'])
+  assert.deepEqual(entities[1].setting_shots, ['场景主视角', '场景反打视角', '场景俯视视角'])
+  assert.deepEqual(backfillSettingShots([{ entity_id: 'e6', type: 'prop', canonical_name: '清洁油', setting_shots: [] }])[0].setting_shots,
+    ['道具主图', '道具背面图'])
   assert.deepEqual(entities[2].setting_shots, ['原始嵌入图'])
   assert.deepEqual(entities[3].setting_shots, ['身份主图'])
   assert.deepEqual(entities[4].setting_shots, ['特效参考图'])
@@ -48,7 +50,7 @@ test('界面实体用 overlay_refs 连接浮层原图，前端可勾选展示', 
   const block = await fs.readFile(path.join(rootDir, 'lib/client-src/30-block-assets.js'), 'utf8')
   assert.match(forms, /function editOverlayRefs/)
   assert.match(forms, /optionsFrom: function \(o\) \{ return o\.overlayImages \}/)
-  assert.match(block, /关联浮层原图（原始图，不生设定图；缩略图见上方清单）/)
+  assert.match(block, /关联浮层原图（原始图，不生设定图；缩略图见上方主体图）/)
   assert.match(block, /forms\.editOverlayRefs\(e\)/)
 })
 

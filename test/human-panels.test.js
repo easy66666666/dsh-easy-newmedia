@@ -140,6 +140,7 @@ test('设定图清单与实图拆开、音色收回资产、旧通用对象编�
   const theme = await fs.readFile(path.join(dir, '01-theme.js'), 'utf8')
   const shell = await fs.readFile(path.join(dir, '04-shell.js'), 'utf8')
   const assets = await fs.readFile(path.join(dir, '30-block-assets.js'), 'utf8')
+  const images = await fs.readFile(path.join(dir, '29c-entity-images.js'), 'utf8')
   const editor = await fs.readFile(path.join(dir, '03b-object-editor.js'), 'utf8')
   const client = await fs.readFile(path.join(rootDir, 'lib', 'client.js'), 'utf8')
 
@@ -153,9 +154,11 @@ test('设定图清单与实图拆开、音色收回资产、旧通用对象编�
   assert.doesNotMatch(shell, /L3: BlockAssets/)
   assert.doesNotMatch(shell, /key === 'L3'/)
 
-  // 设定图清单是唯一设定图入口，徽章显示看图验收结论；顶部只放显式关联原图
-  assert.match(assets, /function settingShotImage\(/)
-  assert.match(assets, /设定图清单（UI 走原图直用无需验收，其余逐张看图验收）/)
+  // 主体图与多角度衍生图直接显示在对应实体卡片上，徽章显示看图验收结论；顶部只放显式关联原图
+  assert.match(images, /function settingShotImage\(/)
+  assert.match(assets, /主体图（每个实体 1 张；UI 走原图直用无需验收）/)
+  assert.match(assets, /衍生图 · 多角度/)
+  assert.doesNotMatch(assets, /在衍生图中查看全部设定图/, '衍生图缩略图直接挂在主体上，不再只给跳转链接')
   assert.match(assets, /!r\.ready \? '待补' : \(verdict \? '验收：' \+ verdict : '待验收'\)/)
   assert.match(assets, /r\.ready \? '原图直用' : '待关联'/, 'ui 实体原图直用不误报待验收')
   assert.match(assets, /r\.ready \? Thumb\(\{ path: r\.ready/)
