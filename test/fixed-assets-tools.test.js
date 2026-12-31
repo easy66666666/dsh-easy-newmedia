@@ -9,7 +9,8 @@ import { ensureProject, readLayer, writeLayer } from '../lib/core/store.js'
 import { editObject } from '../lib/core/objects.js'
 import { reviewSettingImages } from '../lib/core/assets-review.js'
 import { normalizeEntities } from '../lib/core/assets-normalize.js'
-import { isMultiItemProp, settingBoardPrompt } from '../lib/core/assets.js'
+import { isMultiItemProp, settingBoardPrompt, fillImages } from '../lib/core/assets.js'
+import { writeLibrary } from '../lib/core/store.js'
 
 async function tmpRoot(prefix = 'nm-fa-') {
   const dir = await fs.mkdtemp(path.join(os.tmpdir(), prefix))
@@ -117,6 +118,43 @@ test('P1: ui 实体留空 overlay_refs 时按名称自动关联浮层原图', ()
   assert.equal(entities[0].overlay_refs[0], '/lib/original/p005_i01.png')
   assert.equal(entities[1].overlay_refs[0], '/lib/original/p001_i01.png')
   assert.ok(warnings.some((w) => /自动关联/.test(w.warning)))
+})
+
+test('P0: 重建道具时排除旧错图参考，并替换实体当前设定图引用，避免模式固化', async () => {
+  const root = await tmpRoot('nm-fa-rebuild-')
+  await ensureProject(root)
+  const oldBad = `${root}/library/setting/jobs/old_bad/output.png`
+  await fs.mkdir(path.dirname(oldBad), { recursive: true })
+  await fs.writeFile(oldBad, 'png')
+  await writeLibrary(root, {
+    assets: [{ asset_id: 'a_bad', path: oldBad, kind: 'generated', usage: ['setting'],
+      title: '医疗证件 道具板', setting_group: 'prop_医疗证件' }],
+  })
+  await writeLayer(root, 'L2', {
+    layer: 'L2', ok: true,
+    entities: [{ entity_id: 'e5_prop', type: 'prop', canonical_name: '医疗证件',
+      appearance_text: { facts: '蓝色塑料卡片和绿色塑料卡片，平铺摆放' },
+      setting_image_paths: [oldBad], outfits: [], review_status: '待生成' }],
+  }, { base: 'entities.json' })
+  await writeLayer(root, 'L2', { [oldBad]: { path: oldBad, verdict: '重建', note: '画成银行卡网格' } },
+    { base: 'reviews.json', history: false })
+
+  const seenRefs = []
+  const adapter = {
+    generateImage: async ({ ref_images: refs }) => {
+      seenRefs.push(refs)
+      const p = `${root}/library/setting/jobs/rebuilt_${seenRefs.length}/output.png`
+      await fs.mkdir(path.dirname(p), { recursive: true })
+      await fs.writeFile(p, 'png')
+      return { path: p }
+    },
+  }
+  const res = await fillImages({}, root, adapter, { entity_ids: ['e5_prop'], missing_only: false })
+  assert.equal(res.filled, 1)
+  assert.deepEqual(seenRefs[0], [], '旧错图不得作为重建参考图')
+  const entities = await readLayer(root, 'L2', '', 'entities.json')
+  assert.deepEqual(entities.entities[0].setting_image_paths, [res.review_checklist[0].path],
+    '重建应替换旧图引用，不能无限累积旧「重建」结论')
 })
 
 test('P2: 多件物品组合道具走平铺陈列板，不套单物体 2x2 四视图', () => {

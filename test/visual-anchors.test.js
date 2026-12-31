@@ -30,9 +30,10 @@ test('设定文全是叙述内容时只给安全兜底，绝不把原文塞进 p
 
 test('身份图与换装图提示词均含禁渲染文字与身份锁', async () => {
   const src = await fs.readFile(path.join(rootDir, 'lib/core/assets.js'), 'utf8')
-  assert.match(src, /VISUAL_TEXT_GUARD/)
-  assert.match(src, /VISUAL_NO_INVENT/)
-  assert.match(src, /ONE plain paper sheet or card with a blank unreadable surface/)
+  const prompts = await fs.readFile(path.join(rootDir, 'lib/core/assets-prompts.js'), 'utf8')
+  assert.match(prompts, /VISUAL_TEXT_GUARD/)
+  assert.match(prompts, /VISUAL_NO_INVENT/)
+  assert.match(prompts, /ONE plain paper sheet or card with a blank unreadable surface/)
   const norm = await fs.readFile(path.join(rootDir, 'lib/core/assets-normalize.js'), 'utf8')
   assert.match(norm, /IDENTITY LOCK: the provided identity reference image is authoritative/)
   assert.match(src, /\[identityRef\]/)
@@ -51,7 +52,7 @@ test('身份图与换装图提示词均含禁渲染文字与身份锁', async ()
 test('换装图参考图固定只传身份设定图这一张', async () => {
   const src = await fs.readFile(path.join(rootDir, 'lib/core/assets.js'), 'utf8')
   assert.ok(!src.includes('(e.setting_image_paths || []).slice(0, 2)'), '不再用 slice(0,2) 多参考导致身份漂移')
-  assert.match(src, /e\.setting_image_paths\.unshift\(out\.path\)/)
+  assert.match(src, /e\.setting_image_paths = \[out\.path\]/, '重建替换旧图引用，避免旧「重建」结论拖死新图')
   assert.match(src, /identityRef = out\.path/)
 })
 

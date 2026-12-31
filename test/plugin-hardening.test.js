@@ -54,8 +54,9 @@ test('界面实体用 overlay_refs 连接浮层原图，前端可勾选展示', 
 
 test('道具板提示词有专用约束，facts 空锚点由补图门禁硬拒而非盲画', async () => {
   const src = await fs.readFile(path.join(rootDir, 'lib/core/assets.js'), 'utf8')
-  assert.match(src, /Prop reference board/)
-  assert.match(src, /no unrelated objects/)
+  const prompts = await fs.readFile(path.join(rootDir, 'lib/core/assets-prompts.js'), 'utf8')
+  assert.match(prompts, /Prop reference board/)
+  assert.match(prompts, /no unrelated objects/)
   assert.match(src, /visualAnchorsRequired\(facts\)/)
   const anchors = await fs.readFile(path.join(rootDir, 'lib/core/visual-anchors.js'), 'utf8')
   assert.match(anchors, /export function visualAnchorsRequired/)
