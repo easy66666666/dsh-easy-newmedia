@@ -35,6 +35,8 @@ test('P0: easy_assets_review 的 items 是标准 array schema，且工具层兼�
   const items = tool.parameters.properties.items
   assert.equal(items.type, 'array', '宿主对 type:json 按 annotation-only 传字符串，必须用标准 array')
   assert.equal(items.items.type, 'object')
+  assert.equal(items.items.properties.index.type, 'integer')
+  assert.equal(items.items.properties.entity_id.type, 'string')
 
   const root = await tmpRoot()
   await ensureProject(root)
@@ -50,6 +52,39 @@ test('P0: easy_assets_review 的 items 是标准 array schema，且工具层兼�
   assert.equal(reviews[img].verdict, '通过')
   const entities = await readLayer(root, 'L2', '', 'entities.json')
   assert.equal(entities.entities[0].review_status, '已采用')
+})
+
+test('P0: 验收可按清单序号 / 实体图序号 / job 短码定位，抄错长路径自动纠偏，外部图片仍拒绝', async () => {
+  const root = await tmpRoot('nm-fa-review-')
+  await ensureProject(root)
+  const base = '/lib/setting/jobs/'
+  const p1 = `${base}20261231-090824-c9ug/output.png`
+  const p2 = `${base}20261231-090937-mqrs/output.png`
+  await writeLayer(root, 'L2', {
+    layer: 'L2', ok: true,
+    entities: [
+      { entity_id: 'e1_scene', type: 'scene', canonical_name: '病房', setting_image_paths: [p1], review_status: '待验收' },
+      { entity_id: 'e5_prop', type: 'prop', canonical_name: '医疗证件', setting_image_paths: [p2], review_status: '待验收' },
+    ],
+  }, { base: 'entities.json' })
+  const res = await reviewSettingImages(root, JSON.stringify([
+    { index: 1, verdict: '通过', note: '场景通过' },
+    { entity_id: 'e5_prop', image_index: 0, verdict: '重建', note: '卡片画错' },
+  ]))
+  assert.equal(res.reviewed, 2)
+  assert.equal((await readLayer(root, 'L2', '', 'reviews.json'))[p1].verdict, '通过')
+  assert.equal((await readLayer(root, 'L2', '', 'reviews.json'))[p2].verdict, '重建')
+
+  // 模拟模型抄错长路径但保留 job 短码：自动纠正并回报，不再让模型反复重建
+  const corrected = await reviewSettingImages(root, [
+    { path: '/tmp/projects/proj_20261231-090937-mqrs/output.png', verdict: '通过', note: '重画通过' },
+  ])
+  assert.equal(corrected.reviewed, 1)
+  assert.ok(corrected.warnings.some((w) => /路径抄写有误已自动纠正/.test(w.warning)))
+  await assert.rejects(
+    () => reviewSettingImages(root, [{ path: '/tmp/outside.png', verdict: '通过' }]),
+    /禁止验收外部图片/,
+  )
 })
 
 test('P1: easy_edit content 模式按 object 解析 reviews.json，未知 object 明确报错', async () => {
