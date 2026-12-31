@@ -1,0 +1,25 @@
+{
+  "layer": "L2",
+  "ok": true,
+  "entities": [
+    {
+      "entity_id": "p1",
+      "type": "prop",
+      "canonical_name": "证件材料组合",
+      "appearance_text": {
+        "facts": "身份证医保卡银行卡整齐叠放"
+      },
+      "setting_image_paths": [
+        "/Users/easy/work/code/dsh-plugin/dsh-easy-newmedia/test/.tmp-gates-merge/derived-review/library/setting/jobs/main/output.png"
+      ],
+      "setting_derived": [
+        {
+          "label": "道具背面图",
+          "path": "/Users/easy/work/code/dsh-plugin/dsh-easy-newmedia/test/.tmp-gates-merge/derived-review/library/setting/jobs/back/output.png",
+          "asset_id": "a2"
+        }
+      ],
+      "outfits": []
+    }
+  ]
+}

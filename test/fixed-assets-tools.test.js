@@ -10,6 +10,7 @@ import { editObject } from '../lib/core/objects.js'
 import { reviewSettingImages } from '../lib/core/assets-review.js'
 import { normalizeEntities } from '../lib/core/assets-normalize.js'
 import { isMultiItemProp, settingBoardPrompt, fillImages } from '../lib/core/assets.js'
+import { derivedViewPrompt } from '../lib/core/assets-prompts.js'
 import { writeLibrary } from '../lib/core/store.js'
 
 async function tmpRoot(prefix = 'nm-fa-') {
@@ -197,4 +198,17 @@ test('P2: 多件物品组合道具走平铺陈列板，单件道具走单张主�
   const p4 = settingBoardPrompt(oil, '小型棕色或透明塑料瓶；瓶身有通用标签；内装淡黄色液体')
   assert.match(p4, /ONE single product shot/)
   assert.match(p4, /NOT a 2x2 four-view sheet/)
+})
+
+test('叠放型道具走紧凑产品主图，不进网格平铺目录板、不臆造文件夹', () => {
+  const stacked = { type: 'prop', canonical_name: '证件材料组合', appearance_text: { facts: '身份证医保卡银行卡整齐叠放' } }
+  assert.equal(isMultiItemProp(stacked, '身份证医保卡银行卡整齐叠放'), false, '叠放型不是散开平铺组合')
+  const p = settingBoardPrompt(stacked, '身份证医保卡银行卡整齐叠放')
+  assert.match(p, /ONE tight compact group/)
+  assert.match(p, /Do NOT invent a folder, bag, box/)
+  assert.doesNotMatch(p, /Flat-lay prop catalog board/)
+  assert.doesNotMatch(p, /grid flat lay/)
+  const d = derivedViewPrompt(stacked, '身份证医保卡银行卡整齐叠放', '道具背面图')
+  assert.match(d, /reverse-side compact group/)
+  assert.match(d, /one tight stack, never a spread-out grid/)
 })

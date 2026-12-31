@@ -1,0 +1,25 @@
+{
+  "assets": [
+    {
+      "asset_id": "a1",
+      "path": "/Users/easy/work/code/dsh-plugin/dsh-easy-newmedia/test/.tmp-gates-merge/derived-review/library/setting/jobs/main/output.png",
+      "kind": "generated",
+      "usage": [
+        "setting"
+      ],
+      "title": "道具主图"
+    },
+    {
+      "asset_id": "a2",
+      "path": "/Users/easy/work/code/dsh-plugin/dsh-easy-newmedia/test/.tmp-gates-merge/derived-review/library/setting/jobs/back/output.png",
+      "kind": "generated",
+      "usage": [
+        "setting"
+      ],
+      "title": "道具背面图"
+    }
+  ],
+  "version": 1,
+  "plugin": "dsh-easy-newmedia",
+  "updatedAt": 1798705995214
+}

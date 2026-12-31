@@ -144,3 +144,42 @@ test('图文单元列表占满可用高度且单元之间有清晰分隔', async
   assert.match(source, /className: 'nm-unit-item'/)
   assert.match(source, /'单元 ' \+ \(i \+ 1\)/)
 })
+
+test('多角度衍生图纳入验收清单与门禁，未验收不得放行', async () => {
+  const root = await freshRoot('derived-review')
+  const pMain = `${root}/library/setting/jobs/main/output.png`
+  const pBack = `${root}/library/setting/jobs/back/output.png`
+  for (const p of [pMain, pBack]) {
+    await fs.mkdir(path.dirname(p), { recursive: true })
+    await fs.writeFile(p, 'png')
+  }
+  await writeLibrary(root, { assets: [
+    { asset_id: 'a1', path: pMain, kind: 'generated', usage: ['setting'], title: '道具主图' },
+    { asset_id: 'a2', path: pBack, kind: 'generated', usage: ['setting'], title: '道具背面图' },
+  ] })
+  const entity = {
+    entity_id: 'p1', type: 'prop', canonical_name: '证件材料组合',
+    appearance_text: { facts: '身份证医保卡银行卡整齐叠放' },
+    setting_image_paths: [pMain], setting_derived: [{ label: '道具背面图', path: pBack, asset_id: 'a2' }], outfits: [],
+  }
+  await writeLayer(root, 'L2', { layer: 'L2', ok: true, entities: [entity] }, { base: 'entities.json' })
+  assert.equal(detectSettingReview([entity], {}).ok, false, '主体图未验收应拦截')
+  assert.equal(detectSettingReview([entity], { [pMain]: { verdict: '通过' } }).ok, false, '衍生图未验收也应拦截')
+  const res = await reviewSettingImages(root, [
+    { path: pMain, verdict: '通过' }, { path: pBack, verdict: '通过' },
+  ])
+  assert.equal(res.reviewed, 2, '衍生图可以直接按 path 验收，不再被判非本实体设定图')
+  assert.equal(res.entity_status.p1, '已采用')
+  const data = await readLayer(root, 'L2', '', 'entities.json')
+  const reviews = await readLayer(root, 'L2', '', 'reviews.json')
+  assert.equal(data.entities[0].review_status, '已采用')
+  assert.equal(detectSettingReview(data.entities, reviews).ok, true)
+})
+
+test('上传材料 PDF 多页预览：弹窗接收 paths 数组且翻页不被重置', async () => {
+  const shell = await fs.readFile(path.join(rootDir, 'lib/client-src/04-shell.js'), 'utf8')
+  const ui = await fs.readFile(path.join(rootDir, 'lib/client-src/03-ui.js'), 'utf8')
+  assert.match(shell, /Array\.isArray\(lb\) \? \{ paths: lb/)
+  assert.match(ui, /Array\.isArray\(props\.paths\) \? props\.paths : \[props\.path\]/)
+  assert.match(ui, /useEffect\(function \(\) \{ setIdx\(0\) \}, \[listKey\]\)/)
+})
