@@ -28,10 +28,10 @@ test('设定图清单与 fillImages 实际生成路径一一对应，不再承�
     { entity_id: 'e5', type: 'vfx', canonical_name: '光效', setting_shots: [] },
   ]
   backfillSettingShots(entities)
-  assert.deepEqual(entities[0].setting_shots, ['身份设定图', '病号服 穿好整套多角度 turnaround'])
+  assert.deepEqual(entities[0].setting_shots, ['身份主图', '病号服 正/侧/背三视图'])
   assert.deepEqual(entities[1].setting_shots, ['场景主视角'])
   assert.deepEqual(entities[2].setting_shots, ['原始嵌入图'])
-  assert.deepEqual(entities[3].setting_shots, ['身份设定图'])
+  assert.deepEqual(entities[3].setting_shots, ['身份主图'])
   assert.deepEqual(entities[4].setting_shots, ['特效参考图'])
   const src = await fs.readFile(path.join(rootDir, 'lib/core/assets.js'), 'utf8')
   assert.doesNotMatch(src, /'主视角', '时段变体'/)
@@ -48,7 +48,7 @@ test('界面实体用 overlay_refs 连接浮层原图，前端可勾选展示', 
   const block = await fs.readFile(path.join(rootDir, 'lib/client-src/30-block-assets.js'), 'utf8')
   assert.match(forms, /function editOverlayRefs/)
   assert.match(forms, /optionsFrom: function \(o\) \{ return o\.overlayImages \}/)
-  assert.match(block, /关联浮层原图（原始图，不生设定图）/)
+  assert.match(block, /关联浮层原图（原始图，不生设定图；缩略图见上方清单）/)
   assert.match(block, /forms\.editOverlayRefs\(e\)/)
 })
 
@@ -129,7 +129,7 @@ test('normalizeOutfit / normalizeEntities 丢弃字段不再静默，逐条回�
   }], [], warnings)
   const o = outfits[0].outfits[0]
   assert.equal(o.anchors.length, 5)
-  assert.deepEqual(o.views, ['正面', '侧面', '背面', '3/4'])
+  assert.deepEqual(o.views, ['正面', '侧面', '背面'])
   assert.equal(o.setting_image_path, '')
   assert.equal(o.color_hex, undefined)
   assert.equal(o.makeup, undefined)
@@ -157,7 +157,7 @@ test('fillImages 返回逐张看图验收清单与字段告警，不只看 fille
     entities: [{
       entity_id: 'e1', type: 'role', canonical_name: '护士',
       appearance_text: { facts: '短发，白色护士服', proposals: '' },
-      setting_shots: ['身份设定图', '病号服 穿好整套多角度 turnaround'],
+      setting_shots: ['身份主图', '病号服 正/侧/背三视图'],
       setting_image_paths: [],
       outfits: [{ outfit_id: 'o1', label: '病号服', anchors: ['浅蓝上衣', '白鞋'], color_hex: '#fff' }],
     }],
@@ -188,7 +188,7 @@ test('fillImages 返回逐张看图验收清单与字段告警，不只看 fille
     assert.match(idx, /renderFillImages/)
     assert.match(idx, /逐张验收清单：/)
     const skill = await fs.readFile(path.join(rootDir, 'SKILL.md'), 'utf8')
-    for (const kw of ['entities.json', 'library.json', 'available_voices', 'review_checklist', 'anchors', '角色设定板', 'easy_assets_review', 'setting_review']) {
+    for (const kw of ['entities.json', 'library.json', 'available_voices', 'review_checklist', 'anchors', '身份主图', 'easy_assets_review', 'setting_review']) {
       assert.ok(skill.includes(kw), `SKILL.md 缺少硬约束关键词 ${kw}`)
     }
   } finally {

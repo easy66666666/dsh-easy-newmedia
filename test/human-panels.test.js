@@ -19,7 +19,7 @@ async function tmpRoot() {
   return root
 }
 
-test('服装按业界改为整套多角度 turnaround + 3–5 锚点，兼容旧六字段只读展示', () => {
+test('服装按业界改为独立正/侧/背三视图板 + 3–5 锚点，兼容旧六字段只读展示', () => {
   const entities = normalizeEntities({
     entities: [{
       entity_id: 'e1', type: 'role', canonical_name: '护士',
@@ -40,13 +40,14 @@ test('服装按业界改为整套多角度 turnaround + 3–5 锚点，兼容旧
   assert.equal(o2.anchors.length, 5, '旧六字段合并为不超过 5 条锚点')
   assert.match(o2.anchors.join(' '), /白大褂/)
   const prompt = turnaroundPrompt(entities[0], o1)
-  assert.match(prompt, /正面 \/ 侧面 \/ 背面 \/ 3\/4/)
+  assert.match(prompt, /Views: 正面 \/ 侧面 \/ 背面 \(front, side, back only\)/)
   assert.match(prompt, /neutral grey seamless studio background/)
   assert.match(prompt, /no text, no labels, no watermarks/)
   const legacy = normalizeOutfit({ label: '旧装' }, '护士', 0)
   assert.equal(Array.isArray(legacy.anchors), true)
   backfillSettingShots(entities)
-  assert.ok(entities[0].setting_shots.some((s) => /穿好整套多角度 turnaround/.test(s)))
+  assert.ok(entities[0].setting_shots.includes('身份主图'))
+  assert.ok(entities[0].setting_shots.some((s) => /正\/侧\/背三视图/.test(s)))
 })
 
 test('实体层与素材层分开：原始图/衍生图按来源分桶，status.options 提供全部中文可选值', async () => {
@@ -128,7 +129,8 @@ test('前端所有修改框：引用下拉/多选、不手填 id、引用可点�
   assert.match(assets, /原始图 ' \+ originals\.length/)
   assert.match(assets, /衍生图 ' \+ derived\.length/)
   assert.match(assets, /onJump: function \(\) \{ jump\('实体', e\.entity_id\) \}/)
-  assert.match(client, /穿好整套多角度 turnaround/)
+  assert.match(client, /正\/侧\/背三视图/)
+  assert.match(assetForms, /OUTFIT_VIEW_OPTIONS = \['正面', '侧面', '背面'\]/)
   assert.doesNotMatch(forms, /引用的 unit_id（逗号或换行分隔）/)
   assert.doesNotMatch(assetForms, /setting_group', label: '所属实体分组'/)
 })
@@ -155,7 +157,9 @@ test('设定图清单与实图拆开、音色收回资产、旧通用对象编�
   assert.match(assets, /function settingShotImage\(/)
   assert.match(assets, /设定图清单（已有配缩略图；待补不会当成已有图）/)
   assert.match(assets, /ready \? '已有' : '待补'/)
-  assert.match(assets, /ready \? Thumb\(\{ path: ready/)
+  assert.match(assets, /r\.ready \? Thumb\(\{ path: r\.ready/)
+  assert.match(assets, /var inShotList = \{\}/, '设定图清单展示过的缩略图，顶部引用区不再重复渲染')
+  assert.doesNotMatch(assets, /nameOverlapScore/, 'ui 实体不再按名称 3 字滑窗模糊挂图')
   assert.doesNotMatch(assets, /已生成设定图：/)
   assert.doesNotMatch(assets, /OptionChip\(\{ label: String\(s\), onJump/)
 
@@ -184,7 +188,7 @@ test('实体 6 类（含动物/生物与特效）、声音大类分两子类、�
     { type: 'vfx', canonical_name: '雾化光效' },
   ] }, [])
   backfillSettingShots(entities)
-  assert.deepEqual(entities[0].setting_shots, ['身份设定图'])
+  assert.deepEqual(entities[0].setting_shots, ['身份主图'])
   assert.deepEqual(entities[1].setting_shots, ['特效参考图'])
 
   // 资产页 6 个一级页签（实体含服装、声音独立大类，上传材料/文本/原始图由 L0 并轨而来）

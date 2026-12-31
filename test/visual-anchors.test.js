@@ -35,13 +35,14 @@ test('身份图与换装图提示词均含禁渲染文字与身份锁', async ()
   assert.match(prompts, /VISUAL_NO_INVENT/)
   assert.match(prompts, /ONE plain paper sheet or card with a blank unreadable surface/)
   const norm = await fs.readFile(path.join(rootDir, 'lib/core/assets-normalize.js'), 'utf8')
-  assert.match(norm, /IDENTITY LOCK: the provided identity reference image is authoritative/)
+  assert.match(norm, /IDENTITY LOCK: the provided identity portrait is authoritative/)
   assert.match(src, /\[identityRef\]/)
   const prompt = turnaroundPrompt(
     { canonical_name: '患者', appearance_text: { facts: '短发，病号服' } },
-    { label: '自带便装', anchors: ['浅蓝上衣', '深色长裤'], invariant: '脸型/五官/发型不变', views: ['正面', '侧面', '背面', '3/4'] },
+    { label: '自带便装', anchors: ['浅蓝上衣', '深色长裤'], invariant: '脸型/五官/发型不变', views: ['正面', '侧面', '背面'] },
   )
   assert.match(prompt, /IDENTITY LOCK/)
+  assert.match(prompt, /Views: 正面 \/ 侧面 \/ 背面 \(front, side, back only\)/)
   assert.match(prompt, /exact same face/)
   assert.match(prompt, /Identity appearance anchors/)
   assert.ok(prompt.includes(VISUAL_TEXT_GUARD))
@@ -58,19 +59,25 @@ test('换装图参考图固定只传身份设定图这一张', async () => {
 
 test('实体类型别名与缺失回退都有明确告警，ui 缺 overlay_refs 有告警', () => {
   const warnings = []
-  const assets = [{ path: '/lib/overlay/a.png', usage: ['overlay'] }]
+  const assets = [
+    { path: '/lib/overlay/a.png', usage: ['overlay'], title: '视频二维码' },
+    { path: '/lib/overlay/b.png', usage: ['overlay'], title: '住院登记小程序首页' },
+  ]
   const entities = normalizeEntities([
     { entity_type: 'role', canonical_name: '护士', appearance_text: { facts: '白色护士服' } },
     { canonical_name: '未知类型', appearance_text: { facts: '深色外套' } },
     { type: 'ui', canonical_name: '视频二维码', overlay_refs: ['/手填.png'] },
+    { type: 'ui', canonical_name: '不存在的界面入口' },
   ], assets, warnings)
   assert.equal(entities[0].type, 'role', 'entity_type 应归一化为 role')
   assert.equal(entities[1].type, 'prop')
   assert.equal(entities[2].type, 'ui')
-  assert.deepEqual(entities[2].overlay_refs, ['/lib/overlay/a.png'], '手填路径无效时自动关联已登记浮层原图')
+  assert.deepEqual(entities[2].overlay_refs, ['/lib/overlay/a.png'], '手填路径无效时按名称精确关联浮层原图')
+  assert.deepEqual(entities[3].overlay_refs, [], '名称无匹配时不兜底硬塞相邻页浮层图')
   const msgs = warnings.map((w) => w.warning).join('\n')
   assert.match(msgs, /字段名是 type/)
   assert.match(msgs, /缺少 type 字段，已回退为 prop/)
   assert.match(msgs, /已按名称自动关联/)
   assert.match(msgs, /不是设定库已登记的浮层原图/)
+  assert.match(msgs, /无法关联浮层原图/)
 })

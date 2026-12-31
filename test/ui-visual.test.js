@@ -113,7 +113,7 @@ test('前端缩略图点击放大、可视化表单、无主界面 JSON 直出',
   assert.ok(!/e\.type === 'ui' && usage\.includes\('overlay'\)/.test(client))
 })
 
-test('entityImageRefs 对 ui 实体按图描述精确匹配，不再全量挂 overlay', async () => {
+test('entityImageRefs 对 ui 实体只认 overlay_refs / image_refs，不再模糊挂图', async () => {
   let client = (await fs.readFile(path.join(rootDir, 'lib', 'client.js'), 'utf8'))
     .replace('module.exports = { apply: apply, inject: inject }',
       'module.exports = { apply: apply, inject: inject, entityImageRefs: entityImageRefs }')
@@ -135,9 +135,12 @@ test('entityImageRefs 对 ui 实体按图描述精确匹配，不再全量挂 ov
     { path: '/p/mini.png', usage: ['overlay'], description: '掌上阜外医院微信小程序住院登记入口截图', title: '第2页 · 浮层原图' },
     { path: '/p/qr.png', usage: ['overlay'], description: '探视预约二维码，扫码预约', title: '第5页 · 浮层原图' },
   ]
-  const entity = { entity_id: 'ui_wechat_mini_program', type: 'ui', canonical_name: '微信小程序住院登记界面', aliases: [] }
+  const entity = {
+    entity_id: 'ui_wechat_mini_program', type: 'ui', canonical_name: '微信小程序住院登记界面',
+    aliases: [], overlay_refs: ['/p/mini.png'],
+  }
   const refs = mod.entityImageRefs(entity, {}, assets)
-  assert.equal(Array.from(refs.originals).join(','), '/p/mini.png', '只应命中与实体描述相关的那一张原图')
+  assert.equal(Array.from(refs.originals).join(','), '/p/mini.png', '只应显示显式关联的浮层原图，不挂相邻页重复截图')
 })
 
 function describeCtx(label, calls) {

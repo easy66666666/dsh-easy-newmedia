@@ -57,11 +57,11 @@ test('补图输入硬门禁：facts 无可观测外观时直接拒绝，不调�
   await fs.rm(tmp, { recursive: true, force: true })
 })
 
-test('服装 views 四角度硬门禁：缺角度补齐并回传 warning', () => {
+test('服装 views 正/侧/背三视图硬门禁：缺角度补齐、3/4 不进默认并回传 warning', () => {
   const warnings = []
   const o = normalizeOutfit({ label: '病号服', views: ['正面', '侧面'], anchors: ['浅蓝上衣', '深色长裤', '白鞋'] }, '患者', 0, new Set(), warnings)
-  assert.deepEqual(o.views, ['正面', '侧面', '背面', '3/4'])
-  assert.ok(warnings.some((w) => w.field === 'views' && /四角度/.test(w.warning)))
+  assert.deepEqual(o.views, ['正面', '侧面', '背面'])
+  assert.ok(warnings.some((w) => w.field === 'views' && /三视图/.test(w.warning)))
 })
 
 test('看图验收闭环：通过/改词/重建写回 review_status 并驱动 setting_review 门禁', async () => {
