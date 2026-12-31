@@ -55,7 +55,8 @@ test('界面实体用 overlay_refs 连接浮层原图，前端可勾选展示', 
 test('道具板提示词有专用约束，facts 空锚点由补图门禁硬拒而非盲画', async () => {
   const src = await fs.readFile(path.join(rootDir, 'lib/core/assets.js'), 'utf8')
   const prompts = await fs.readFile(path.join(rootDir, 'lib/core/assets-prompts.js'), 'utf8')
-  assert.match(prompts, /Prop reference board/)
+  assert.match(prompts, /Single hero prop reference/)
+  assert.match(prompts, /NOT a 2x2 four-view sheet/)
   assert.match(prompts, /no unrelated objects/)
   assert.match(src, /visualAnchorsRequired\(facts\)/)
   const anchors = await fs.readFile(path.join(rootDir, 'lib/core/visual-anchors.js'), 'utf8')
@@ -63,11 +64,12 @@ test('道具板提示词有专用约束，facts 空锚点由补图门禁硬拒�
   assert.match(anchors, /export function validateObservableFacts/)
 })
 
-test('整页原图描述取正文摘要，嵌入图有用途标签', async () => {
+test('PDF 页面渲染图不登记为原始图，嵌入图一图一 asset 并兼作浮层原图', async () => {
   const src = await fs.readFile(path.join(rootDir, 'lib/core/source.js'), 'utf8')
-  assert.match(src, /caption: cleanContextText\(text, 160\)/)
+  assert.match(src, /不登记为原始图 asset、不生成图注/)
+  assert.match(src, /usage: \['original', 'overlay'\]/)
+  assert.doesNotMatch(src, /kind: 'original', usage: \['narrative'\]/)
   assert.doesNotMatch(src, /caption: `页面参考图 \$\{pno\}`/)
-  assert.doesNotMatch(src, /kind: 'original', usage: \[\], title: `第\$\{pno\}页 · 嵌入图/)
 })
 
 test('音色从宿主 textToSpeech 快照动态获取，非法旧绑定自动回退', async () => {

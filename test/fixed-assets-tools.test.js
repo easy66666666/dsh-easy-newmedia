@@ -164,7 +164,7 @@ test('P0: 重建道具时排除旧错图参考，并替换实体当前设定图�
     '重建应替换旧图引用，不能无限累积旧「重建」结论')
 })
 
-test('P2: 多件物品组合道具走平铺陈列板，不套单物体 2x2 四视图', () => {
+test('P2: 多件物品组合道具走平铺陈列板，单件道具走单张主体主图不做四宫格拼接', () => {
   const multi = { type: 'prop', canonical_name: '证件材料', appearance_text: { facts: '身份证卡片、医保卡、口罩、电子体温计' } }
   assert.equal(isMultiItemProp(multi, '卡片、口罩、体温计'), true)
   const p1 = settingBoardPrompt(multi, '浅蓝色卡片、蓝色口罩、白色体温计')
@@ -173,12 +173,13 @@ test('P2: 多件物品组合道具走平铺陈列板，不套单物体 2x2 四�
   assert.match(p1, /Never replace the container and small contents with standalone garments/)
   assert.match(p1, /No title, caption, numbers, item indices/)
   assert.match(p1, /No 2x2 four-angle multi-view/)
-  assert.doesNotMatch(p1, /2x2 multi-view panel of the exact same object/)
+  assert.doesNotMatch(p1, /NOT a 2x2 four-view sheet/)
 
   const single = { type: 'prop', canonical_name: '造影光盘', appearance_text: { facts: '圆形银色光盘，白色纸质封套' } }
   assert.equal(isMultiItemProp(single, '圆形银色盘面'), false)
   const p2 = settingBoardPrompt(single, '圆形银色盘面')
-  assert.match(p2, /2x2 multi-view panel of the exact same object/)
+  assert.match(p2, /ONE single product shot/)
+  assert.match(p2, /NOT a 2x2 four-view sheet/)
 
   const container = { type: 'prop', canonical_name: '日常用物包', appearance_text: { facts: '浅灰色布质手提袋，内含餐具、水杯、洗漱用品、衣物' } }
   const p3 = settingBoardPrompt(container, '浅灰色布质手提袋；餐具；水杯；洗漱用品；衣物')
@@ -191,5 +192,6 @@ test('P2: 多件物品组合道具走平铺陈列板，不套单物体 2x2 四�
   assert.equal(isMultiItemProp(oil, '小型棕色或透明塑料瓶；瓶身有通用标签；内装淡黄色液体'), false,
     '单件物体的属性句不得被误判成多件组合')
   const p4 = settingBoardPrompt(oil, '小型棕色或透明塑料瓶；瓶身有通用标签；内装淡黄色液体')
-  assert.match(p4, /2x2 multi-view panel of the exact same object/)
+  assert.match(p4, /ONE single product shot/)
+  assert.match(p4, /NOT a 2x2 four-view sheet/)
 })

@@ -3,9 +3,13 @@ import assert from 'node:assert/strict'
 import fs from 'node:fs/promises'
 import os from 'node:os'
 import path from 'node:path'
+import { fileURLToPath } from 'node:url'
 import { isUsableSettingAsset, matchExistingSettings, fillImages } from '../lib/core/assets.js'
 import { normalizeEntities } from '../lib/core/assets-normalize.js'
 import { ensureProject, readLayer, writeLayer, writeLibrary, libSubDir } from '../lib/core/store.js'
+import { assetBucket, buildOptions } from '../lib/core/status.js'
+import { detectImageDescriptions } from '../lib/core/selfcheck.js'
+import { SETTING_TITLE_BY_TYPE, settingBoardPrompt } from '../lib/core/assets-prompts.js'
 
 const ENTITY = { type: 'role', canonical_name: '护士', entity_id: 'e3_role' }
 
@@ -72,4 +76,38 @@ test('旧项目升级后 missing_only 补图仍重出人物身份主图并回报
   const saved = await readLayer(root, 'L2', '', 'entities.json')
   assert.notEqual(saved.entities[0].setting_image_paths[0], oldBoard)
   await fs.rm(root, { recursive: true, force: true })
+})
+
+test('PDF 页面渲染图不是原始图：不进下拉、不触发图描述门禁，嵌入图一图一 asset', () => {
+  const page = { path: '/lib/original/i000_____/pages/p001.png', kind: 'original', usage: ['narrative'], tags: ['page', 'p1'], title: '整页图' }
+  const embedded = { path: '/lib/original/i000_____/extracted/p001_i01.png', kind: 'original', usage: ['original', 'overlay'], title: '二维码' }
+  const uploaded = { path: '/lib/original/i001_upload.png', kind: 'original', usage: ['original'], title: '用户上传图' }
+  assert.equal(assetBucket(page), 'page')
+  assert.equal(assetBucket(embedded), 'original')
+  assert.equal(assetBucket(uploaded), 'original')
+  const opts = buildOptions({ assets: [page, embedded, uploaded] })
+  assert.deepEqual(opts.originalImages.map((o) => o.value), [embedded.path, uploaded.path])
+  assert.deepEqual(opts.overlayImages.map((o) => o.value), [embedded.path])
+  const gate = detectImageDescriptions([page, embedded, uploaded], [])
+  assert.equal(gate.original_image_count, 2)
+  assert.ok(!gate.missing_description.includes(page.path))
+})
+
+test('单件道具出单张主体主图，不做 2x2 四宫格拼接', () => {
+  assert.equal(SETTING_TITLE_BY_TYPE.prop, '道具主图')
+  const prop = { type: 'prop', canonical_name: '清洁油', appearance_text: { facts: '小型棕色塑料瓶，内装淡黄色液体' } }
+  const prompt = settingBoardPrompt(prop, '小型棕色塑料瓶；淡黄色液体')
+  assert.match(prompt, /ONE single product shot/)
+  assert.match(prompt, /NOT a 2x2 four-view sheet/)
+  assert.doesNotMatch(prompt, /2x2 multi-view panel of the exact same object/)
+})
+
+test('上传材料卡片可点击预览，UI 原图直用不误报待验收', async () => {
+  const rootDir = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..')
+  const source = await fs.readFile(path.join(rootDir, 'lib/client-src/10-block-source.js'), 'utf8')
+  assert.match(source, /it\.material_copy \|\| it\.file/)
+  assert.match(source, /u\.image_ref.*image_ref/)
+  assert.match(source, /Thumb\(\{ path: preview/)
+  const assets = await fs.readFile(path.join(rootDir, 'lib/client-src/30-block-assets.js'), 'utf8')
+  assert.match(assets, /r\.ready \? '原图直用' : '待关联'/)
 })

@@ -46,8 +46,9 @@ test('buildDescribeTargets 关联图片路径与图文上下文', () => {
     images: [{ path: '/p/p001_i01.png', ref: '[[IMG:p001_i01]]' }],
   }]
   const targets = buildDescribeTargets(units)
-  assert.equal(targets.length, 2)
-  const qr = targets.find((t) => t.path === '/p/p001_i01.png')
+  assert.equal(targets.length, 1, 'PDF 整页渲染图不是素材图，不进图注目标')
+  assert.equal(targets[0].path, '/p/p001_i01.png')
+  const qr = targets[0]
   assert.equal(qr.unit_id, 'u0_p1')
   assert.match(qr.context, /二维码观看视频/)
 })

@@ -155,8 +155,9 @@ test('设定图清单与实图拆开、音色收回资产、旧通用对象编�
 
   // 设定图清单是唯一设定图入口，徽章显示看图验收结论；顶部只放显式关联原图
   assert.match(assets, /function settingShotImage\(/)
-  assert.match(assets, /设定图清单（唯一设定图入口；徽章为看图验收结论）/)
+  assert.match(assets, /设定图清单（UI 走原图直用无需验收，其余逐张看图验收）/)
   assert.match(assets, /!r\.ready \? '待补' : \(verdict \? '验收：' \+ verdict : '待验收'\)/)
+  assert.match(assets, /r\.ready \? '原图直用' : '待关联'/, 'ui 实体原图直用不误报待验收')
   assert.match(assets, /r\.ready \? Thumb\(\{ path: r\.ready/)
   assert.match(assets, /function currentSettingPaths\(/, '衍生图按当前采用 / 历史版本区分')
   assert.match(assets, /关联原图：/, '顶部引用区只显示显式关联的真实原图')
