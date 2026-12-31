@@ -66,9 +66,14 @@ test('easy_edit 的 patch / content 接受 type:json 网关传来的 JSON 字符
   const p = await editObject(root, { layer: 'L4', object: 'shots', id: 1, patch: JSON.stringify({ shot_narration: '改后' }) })
   assert.equal(p.mode, 'patch')
   assert.equal((await readLayer(root, 'L4')).shots[0].shot_narration, '改后')
-  const c = await editObject(root, { layer: 'L4', content: JSON.stringify({ shots: [{ shot_no: 9, shot_narration: '整层' }] }) })
+  const c = await editObject(root, { layer: 'L4', base: 'storyboard.json', content: JSON.stringify({ shots: [{ shot_no: 9, shot_narration: '整层' }] }) })
   assert.equal(c.mode, 'content')
   assert.equal((await readLayer(root, 'L4')).shots[0].shot_narration, '整层')
+  await assert.rejects(
+    () => editObject(root, { layer: 'L2', content: '{}' }),
+    /必须传 base/,
+    'content 不传 base 不得静默落到层默认文件',
+  )
   await assert.rejects(
     () => editObject(root, { layer: 'L4', object: 'shots', id: 1, patch: '{坏json' }),
     /JSON 格式错误/,
