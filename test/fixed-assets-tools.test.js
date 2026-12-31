@@ -169,6 +169,9 @@ test('P2: 多件物品组合道具走平铺陈列板，不套单物体 2x2 四�
   assert.equal(isMultiItemProp(multi, '卡片、口罩、体温计'), true)
   const p1 = settingBoardPrompt(multi, '浅蓝色卡片、蓝色口罩、白色体温计')
   assert.match(p1, /Flat-lay prop catalog board/)
+  assert.match(p1, /PRIMARY subject/)
+  assert.match(p1, /Never replace the container and small contents with standalone garments/)
+  assert.match(p1, /No title, caption, numbers, item indices/)
   assert.match(p1, /No 2x2 four-angle multi-view/)
   assert.doesNotMatch(p1, /2x2 multi-view panel of the exact same object/)
 
@@ -176,4 +179,17 @@ test('P2: 多件物品组合道具走平铺陈列板，不套单物体 2x2 四�
   assert.equal(isMultiItemProp(single, '圆形银色盘面'), false)
   const p2 = settingBoardPrompt(single, '圆形银色盘面')
   assert.match(p2, /2x2 multi-view panel of the exact same object/)
+
+  const container = { type: 'prop', canonical_name: '日常用物包', appearance_text: { facts: '浅灰色布质手提袋，内含餐具、水杯、洗漱用品、衣物' } }
+  const p3 = settingBoardPrompt(container, '浅灰色布质手提袋；餐具；水杯；洗漱用品；衣物')
+  assert.match(p3, /Single hero prop reference/)
+  assert.match(p3, /ONE single container\/carrier only/)
+  assert.match(p3, /NEVER depict shirts, trousers, dresses, folded-clothing racks, apparel or garments/)
+  assert.doesNotMatch(p3, /Flat-lay prop catalog board/)
+
+  const oil = { type: 'prop', canonical_name: '清洁油', appearance_text: { facts: '小型棕色或透明塑料瓶，瓶身有通用标签，内装淡黄色液体' } }
+  assert.equal(isMultiItemProp(oil, '小型棕色或透明塑料瓶；瓶身有通用标签；内装淡黄色液体'), false,
+    '单件物体的属性句不得被误判成多件组合')
+  const p4 = settingBoardPrompt(oil, '小型棕色或透明塑料瓶；瓶身有通用标签；内装淡黄色液体')
+  assert.match(p4, /2x2 multi-view panel of the exact same object/)
 })

@@ -153,12 +153,13 @@ test('设定图清单与实图拆开、音色收回资产、旧通用对象编�
   assert.doesNotMatch(shell, /L3: BlockAssets/)
   assert.doesNotMatch(shell, /key === 'L3'/)
 
-  // 设定图清单每项配缩略图并标已有/待补，不重复渲染同一批身份设定图
+  // 设定图清单是唯一设定图入口，徽章显示看图验收结论；顶部只放显式关联原图
   assert.match(assets, /function settingShotImage\(/)
-  assert.match(assets, /设定图清单（已有配缩略图；待补不会当成已有图）/)
-  assert.match(assets, /ready \? '已有' : '待补'/)
+  assert.match(assets, /设定图清单（唯一设定图入口；徽章为看图验收结论）/)
+  assert.match(assets, /!r\.ready \? '待补' : \(verdict \? '验收：' \+ verdict : '待验收'\)/)
   assert.match(assets, /r\.ready \? Thumb\(\{ path: r\.ready/)
-  assert.match(assets, /var inShotList = \{\}/, '设定图清单展示过的缩略图，顶部引用区不再重复渲染')
+  assert.match(assets, /function currentSettingPaths\(/, '衍生图按当前采用 / 历史版本区分')
+  assert.match(assets, /关联原图：/, '顶部引用区只显示显式关联的真实原图')
   assert.doesNotMatch(assets, /nameOverlapScore/, 'ui 实体不再按名称 3 字滑窗模糊挂图')
   assert.doesNotMatch(assets, /已生成设定图：/)
   assert.doesNotMatch(assets, /OptionChip\(\{ label: String\(s\), onJump/)

@@ -143,6 +143,42 @@ test('entityImageRefs 对 ui 实体只认 overlay_refs / image_refs，不再模�
   assert.equal(Array.from(refs.originals).join(','), '/p/mini.png', '只应显示显式关联的浮层原图，不挂相邻页重复截图')
 })
 
+test('entityImageRefs 不把 AI 生成设定图或同名历史重建图当复用原图挂到卡片', async () => {
+  let client = (await fs.readFile(path.join(rootDir, 'lib', 'client.js'), 'utf8'))
+    .replace('module.exports = { apply: apply, inject: inject }',
+      'module.exports = { apply: apply, inject: inject, entityImageRefs: entityImageRefs }')
+  const fakeEl = () => ({ id: '', textContent: '', style: {}, appendChild() {}, setAttribute() {} })
+  const sandbox = {
+    window: { __ModuleLoader__: { load() {} } },
+    document: { documentElement: { dataset: {} }, head: fakeEl(), getElementById: () => null, createElement: fakeEl, querySelector: () => null, querySelectorAll: () => [] },
+    localStorage: { getItem: () => null, setItem() {} }, navigator: {}, console,
+    setTimeout, clearTimeout, setInterval, clearInterval,
+  }
+  let captured = null
+  sandbox.window.__ModuleLoader__.load = (m) => { captured = m }
+  vm.runInNewContext(client, sandbox, { filename: 'client.js' })
+  const mod = captured.factory(() => ({
+    createElement: () => null, Fragment: 'Fragment',
+    useEffect() {}, useState: (v) => [v, () => {}], useRef: (v) => ({ current: v }), useMemo: (f) => f(),
+  }))
+  const assets = [
+    { path: '/s/current.png', usage: ['setting'], setting_group: 'scene_医院门口', title: '医院门口 场景主视角' },
+    { path: '/s/old1.png', usage: ['setting'], setting_group: 'scene_医院门口', title: '医院门口 场景主视角' },
+    { path: '/s/old2.png', usage: ['setting'], setting_group: 'scene_医院门口', title: '医院门口 场景主视角' },
+    { path: '/s/role_patient_home.png', usage: ['setting'], setting_group: 'scene_患者家中', title: '患者家中 场景主视角' },
+    { path: '/o/user.png', usage: ['original'], title: '用户关联原图' },
+  ]
+  const entity = { entity_id: 'e7_scene', type: 'scene', canonical_name: '医院门口', aliases: [],
+    setting_image_paths: ['/s/current.png'], image_refs: ['/o/user.png'] }
+  const refs = mod.entityImageRefs(entity, {}, assets)
+  assert.equal(Array.from(refs.generated).join(','), '/s/current.png')
+  assert.equal(Array.from(refs.originals).join(','), '/o/user.png', '历次重建图与同名场景图都不能进入原图区')
+  const role = { entity_id: 'e1_role', type: 'role', canonical_name: '患者', aliases: [],
+    setting_image_paths: ['/s/identity.png'], image_refs: [] }
+  const roleRefs = mod.entityImageRefs(role, {}, assets)
+  assert.equal(Array.from(roleRefs.originals).join(','), '', '「患者」卡片不得串台挂上「患者家中」的设定图')
+})
+
 function describeCtx(label, calls) {
   return {
     get: (name) => name === 'attachments' ? {

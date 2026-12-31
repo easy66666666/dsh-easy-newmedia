@@ -28,6 +28,13 @@ test('设定文全是叙述内容时只给安全兜底，绝不把原文塞进 p
   assert.ok(!anchors.includes('口服药清单'))
 })
 
+test('组合道具锚点以容器/载体优先，不把内容物排到主体前面', () => {
+  const facts = '布质或塑料手提袋，内含餐具、水杯、洗漱用品、衣物；浅色系，袋口微敞'
+  const clauses = visualClauses(facts)
+  assert.match(clauses[0], /手提袋/, `容器应排第一，实际 ${clauses.join('|')}`)
+  assert.ok(!clauses.some((c) => /^物品可见$/.test(c)), '空泛短语不进锚点')
+})
+
 test('身份图与换装图提示词均含禁渲染文字与身份锁', async () => {
   const src = await fs.readFile(path.join(rootDir, 'lib/core/assets.js'), 'utf8')
   const prompts = await fs.readFile(path.join(rootDir, 'lib/core/assets-prompts.js'), 'utf8')
