@@ -97,10 +97,10 @@ test('看图验收闭环：通过/改词/重建写回 review_status 并驱动 se
   await fs.rm(tmp, { recursive: true, force: true })
 })
 
-test('资产并轨：左侧 6 步、资产页 5 页签，底层 L0 层编号不变', async () => {
+test('资产并轨：左侧 6 步、资产页 6 页签，底层 L0 层编号不变', async () => {
   const theme = await fs.readFile(path.join(rootDir, 'lib/client-src/01-theme.js'), 'utf8')
   assert.equal((theme.match(/num: '0\d'/g) || []).length, 6)
-  assert.match(theme, /sub: \['实体', '原始图', '衍生图', '上传材料', '文本与图文单元'\]/)
+  assert.match(theme, /sub: \['实体', '声音', '原始图', '衍生图', '上传材料', '文本与图文单元'\]/)
   assert.match(theme, /easy_source_parse: 'L2'/)
   assert.doesNotMatch(theme, /label: '素材'/)
   const shell = await fs.readFile(path.join(rootDir, 'lib/client-src/04-shell.js'), 'utf8')
@@ -113,7 +113,7 @@ test('资产页一级页签不被二级视图顶掉，页签 key 统一且可返
   const assets = await fs.readFile(path.join(rootDir, 'lib/client-src/30-block-assets.js'), 'utf8')
   const source = await fs.readFile(path.join(rootDir, 'lib/client-src/10-block-source.js'), 'utf8')
   const client = await fs.readFile(path.join(rootDir, 'lib/client.js'), 'utf8')
-  // 只有一个 Segmented，就是资产页 5 个一级页签；解析视图以 embedded 传入，不整页 return
+  // 只有一个 Segmented，就是资产页 6 个一级页签；解析视图以 embedded 传入，不整页 return
   assert.equal((assets.match(/Segmented\(\{/g) || []).length, 1)
   assert.doesNotMatch(assets, /return mapped \? BlockSource/)
   assert.doesNotMatch(assets, /ASSET_SOURCE_SUB/)

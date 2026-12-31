@@ -187,8 +187,8 @@ test('实体 6 类（含动物/生物与特效）、声音大类分两子类、�
   assert.deepEqual(entities[0].setting_shots, ['身份设定图'])
   assert.deepEqual(entities[1].setting_shots, ['特效参考图'])
 
-  // 资产页 5 个页签（实体含服装/声音，上传材料/文本/原始图由 L0 并轨而来）
-  assert.match(theme, /sub: \['实体', '原始图', '衍生图', '上传材料', '文本与图文单元'\]/)
+  // 资产页 6 个一级页签（实体含服装、声音独立大类，上传材料/文本/原始图由 L0 并轨而来）
+  assert.match(theme, /sub: \['实体', '声音', '原始图', '衍生图', '上传材料', '文本与图文单元'\]/)
   assert.doesNotMatch(assets, /ASSET_SOURCE_SUB|BlockAssetsInner/)
   assert.match(assets, /BlockSource\(Object\.assign\(\{\}, props, \{ embedded: true \}\)\)/)
   assert.doesNotMatch(theme, /'音色', '背景音'/)
@@ -204,9 +204,10 @@ test('实体 6 类（含动物/生物与特效）、声音大类分两子类、�
   assert.match(sections, /function assetOutfitCard\(/)
   assert.match(assets, /jump\('实体', e\.entity_id\)/)
   assert.match(assets, /服装 · ' \+ outfitCount \+ ' 套'/)
-  assert.match(assets, /assetSoundBlock\(sectionCtx\)/)
+  assert.match(assets, /sub === '声音' \? assetSoundBlock\(sectionCtx\)/)
   assert.doesNotMatch(assets, /sub === '音色'/)
   assert.doesNotMatch(assets, /sub === '背景音'/)
+  assert.doesNotMatch(assets, /Badge\(\{ tone: 'accent' \}, entities\.length, ' 实体'\)/, '页签已有计数，工具条不再重复')
   assert.match(client, /typeState = useState\(''\)/)
   assert.match(client, /① 人物\/动物音色/)
 })
