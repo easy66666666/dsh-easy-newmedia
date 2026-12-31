@@ -3,7 +3,7 @@ import assert from 'node:assert/strict'
 import fs from 'node:fs/promises'
 import os from 'node:os'
 import path from 'node:path'
-import { uvCandidates, resolveUv, depsHint, resolvePdfPython } from '../lib/core/pdf.js'
+import { uvCandidates, resolveUv, depsHint, resolvePdfPython, createVenvHealer } from '../lib/core/pdf.js'
 import { execFile } from 'node:child_process'
 import { promisify } from 'node:util'
 
@@ -80,6 +80,39 @@ test('PDF 跨页去重复用图片时，正文 ref 与真实文件路径一致',
     assert.ok(pages[1].text.includes('[[IMG:p001_i01]]'))
     assert.ok(!pages[1].text.includes('[[IMG:p002_i01]]'))
     await fs.access(path.join(out, p2.path))
+  } finally {
+    await fs.rm(tmp, { recursive: true, force: true })
+  }
+})
+
+test('runtime/.venv 被 pnpm 重装清掉后，自愈缓存失效并重新建 venv', async () => {
+  const tmp = await fs.mkdtemp(path.join(os.tmpdir(), 'pdf-venv-heal-'))
+  const venvDir = path.join(tmp, 'runtime', '.venv')
+  const python = path.join(venvDir, 'bin', 'python')
+  const fakeUv = path.join(tmp, 'uv')
+  const log = path.join(tmp, 'uv.log')
+  try {
+    await fs.writeFile(fakeUv, [
+      '#!/bin/sh',
+      `echo "$@" >> "${log}"`,
+      'if [ "$1" = "venv" ]; then',
+      '  mkdir -p "$4/bin"',
+      '  printf "#!/bin/sh\\nexit 0\\n" > "$4/bin/python"',
+      '  chmod +x "$4/bin/python"',
+      'fi',
+    ].join('\n'))
+    await fs.chmod(fakeUv, 0o755)
+    const env = { UV_BIN: fakeUv, PATH: '/usr/bin:/bin' }
+    const ensureVenv = createVenvHealer({ venvDir, python, env })
+
+    assert.equal((await ensureVenv()).ok, true)
+    assert.equal((await ensureVenv()).ok, true)
+    assert.equal((await fs.readFile(log, 'utf8')).trim().split('\n').length, 2, 'venv 在时只自愈一次')
+
+    // 模拟 pnpm 重装运行态副本清掉 runtime/.venv
+    await fs.rm(venvDir, { recursive: true, force: true })
+    assert.equal((await ensureVenv()).ok, true, 'venv 被删后必须重新自愈，不能沿用成功缓存')
+    assert.equal((await fs.readFile(log, 'utf8')).trim().split('\n').length, 4)
   } finally {
     await fs.rm(tmp, { recursive: true, force: true })
   }
