@@ -76,6 +76,13 @@ test('P0: 验收可按清单序号 / 实体图序号 / job 短码定位，抄错
   assert.equal((await readLayer(root, 'L2', '', 'reviews.json'))[p1].verdict, '通过')
   assert.equal((await readLayer(root, 'L2', '', 'reviews.json'))[p2].verdict, '重建')
 
+  // entity_id + index（1 起）组合定位也应命中该实体对应图，而非误报外部图片
+  const byEntityIndex = await reviewSettingImages(root, [
+    { entity_id: 'e5_prop', index: 1, verdict: '通过', note: '按实体序号通过' },
+  ])
+  assert.equal(byEntityIndex.reviewed, 1)
+  assert.equal((await readLayer(root, 'L2', '', 'reviews.json'))[p2].verdict, '通过')
+
   // 模拟模型抄错长路径但保留 job 短码：自动纠正并回报，不再让模型反复重建
   const corrected = await reviewSettingImages(root, [
     { path: '/tmp/projects/proj_20261231-090937-mqrs/output.png', verdict: '通过', note: '重画通过' },
