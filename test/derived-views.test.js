@@ -31,7 +31,7 @@ test('角度衍生图提示词以主体图为唯一锚点，单张独立不拼�
   const back = derivedViewPrompt(scene, '白色墙面、病床、窗户', '场景反打视角')
   const top = derivedViewPrompt(scene, '白色墙面、病床、窗户', '场景俯视视角')
   assert.match(back, /reverse opposite-angle/)
-  assert.match(back, /IDENTITY LOCK: the provided main scene view is authoritative/)
+  assert.match(back, /IDENTITY LOCK: <Picture 1> is the authoritative main scene view/)
   assert.match(top, /overhead high-angle/)
   assert.match(top, /only the camera angle changes/)
   assert.match(back, /ONE single independent image/)
@@ -40,7 +40,8 @@ test('角度衍生图提示词以主体图为唯一锚点，单张独立不拼�
   const prop = { type: 'prop', canonical_name: '造影光盘', appearance_text: { facts: '圆形银色光盘、白色纸质封套' } }
   const rear = derivedViewPrompt(prop, '圆形银色光盘、白色纸质封套', '道具背面图')
   assert.match(rear, /back reference/)
-  assert.match(rear, /IDENTITY LOCK: the provided front hero shot is authoritative/)
+  assert.match(rear, /IDENTITY LOCK: <Picture 1> is the authoritative front hero shot/)
+  assert.match(rear, /same visible contents/)
   assert.match(rear, /No 2x2 four-angle panel/)
 })
 
